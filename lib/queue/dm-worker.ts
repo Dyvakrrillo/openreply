@@ -5,6 +5,7 @@ import {
   isDeliveryUnconfirmed,
 } from "@/lib/instagram/delivery-errors";
 import { claimCommentDelivery, MAX_COMMENT_SEND_ATTEMPTS } from "./comment-delivery";
+import { sendRefusedDmFollowUp } from "./refused-dm-followup";
 import { createHash } from "node:crypto";
 import { UnrecoverableError, Worker, type Job } from "bullmq";
 import {
@@ -576,6 +577,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         : automation.publicReplyMessage
           ? [automation.publicReplyMessage]
           : [];
+    let publicReplyPosted = Boolean(existingLog?.publicReplySentAt);
     if (
       automation.publicReplyEnabled &&
       replyPool.length > 0 &&
@@ -596,6 +598,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           message: publicReply,
           postId: mediaId,
         });
+        publicReplyPosted = true;
         await prisma.dmLog.update({
           where: {
             automationId_commentId: { automationId: automation.id, commentId },
@@ -984,6 +987,17 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           dmDeliveryUnconfirmed: isDeliveryUnconfirmed(sendError),
         },
       });
+      if (!delivered) {
+        await sendRefusedDmFollowUp({
+          error: sendError,
+          automation,
+          context: accessToken,
+          commentId,
+          commenterName,
+          postId: mediaId,
+          publicReplyPosted,
+        });
+      }
       throw sendError;
     }
   }

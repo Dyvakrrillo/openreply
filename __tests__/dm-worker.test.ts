@@ -16,6 +16,7 @@ const {
   mockQueueAdd,
   mockReserveWorkspaceDMSend,
   mockReleaseWorkspaceDMReservation,
+  mockSendCommentReply,
 } = vi.hoisted(() => ({
   mockPrisma: {
     zernioConnection: { findUnique: vi.fn() },
@@ -77,6 +78,7 @@ const {
   mockQueueAdd: vi.fn(),
   mockReserveWorkspaceDMSend: vi.fn(),
   mockReleaseWorkspaceDMReservation: vi.fn(),
+  mockSendCommentReply: vi.fn(),
 }));
 
 vi.mock("@/lib/db/client", () => ({
@@ -91,17 +93,19 @@ vi.mock("@/lib/meta/client", () => ({
   sendDirectMessageWithButton: mockSendDirectMessageWithButton,
   sendDirectMessage: mockSendDirectMessage,
   sendDirectMessageWithLinkButton: mockSendDirectMessageWithLinkButton,
-  sendCommentReply: vi.fn(),
+  sendCommentReply: mockSendCommentReply,
   MetaApiError: class MetaApiError extends Error {
     code: number;
+    subcode: number | undefined;
     constructor(
       code: number,
-      _subcode: number | undefined,
+      subcode: number | undefined,
       _fbTraceId: string | undefined,
       message: string
     ) {
       super(message);
       this.code = code;
+      this.subcode = subcode;
       this.name = "MetaApiError";
     }
   },
@@ -2171,5 +2175,127 @@ describe("DM Worker — email gate", () => {
         expect.objectContaining({ data: { firstName: "Figjam" } })
       );
     });
+  });
+});
+
+describe("DM Worker — second public reply after a refused private reply", () => {
+  const campaign = {
+    ...mockAutomation,
+    keywords: ["noel26", "noël26"],
+    dmTriggerEnabled: true,
+    publicReplyEnabled: true,
+    publicReplyMessages: ["Check tes DMs"],
+    instagramAccount: { ...mockAutomation.instagramAccount, username: "owner_account" },
+  };
+  const refusal = () =>
+    new MetaApiError(100, 2534025, undefined, "The comment is invalid for a private reply");
+  const followUp = expect.stringContaining("Envoie-moi NOEL26 en message privé");
+  let claims: Set<string>;
+
+  const publicReplies = () => mockSendCommentReply.mock.calls.map((call) => JSON.stringify(call));
+  const followUps = () => publicReplies().filter((call) => call.includes("Envoie-moi"));
+
+  beforeEach(() => {
+    claims = new Set();
+    vi.mocked(getRedisConnection).mockReturnValue({
+      set: vi.fn(async (key: string) => {
+        if (claims.has(key)) return null;
+        claims.add(key);
+        return "OK";
+      }),
+    } as never);
+    mockSendCommentReply.mockReset().mockResolvedValue({ id: "reply_1" });
+    mockSendPrivateReply.mockRejectedValue(refusal());
+    mockPrisma.automation.findMany.mockResolvedValue([campaign]);
+    mockPrisma.dmLog.findFirst.mockResolvedValue(null);
+  });
+
+  it("asks the person to send the keyword, after the first reply, and keeps the refusal", async () => {
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+
+    expect(mockSendCommentReply).toHaveBeenCalledTimes(2);
+    expect(mockSendCommentReply.mock.calls[1]).toEqual(expect.arrayContaining(["comment_555", followUp]));
+    expect(mockPrisma.dmLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "FAILED" }) })
+    );
+  });
+
+  it("works for a step flow too", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([
+      {
+        ...campaign,
+        flowEnabled: true,
+        flow: {
+          version: 1,
+          steps: [
+            { id: "trigger", type: "trigger", position: { x: 0, y: 0 }, next: "hello" },
+            { id: "hello", type: "message", position: { x: 0, y: 0 }, text: "Coucou", buttons: [] },
+          ],
+        },
+      },
+    ]);
+    mockPrisma.flowRun.upsert.mockResolvedValue({ id: "run_1", seq: 0 });
+    mockPrisma.flowRun.update.mockResolvedValue({ seq: 1 });
+
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+    expect(followUps()).toHaveLength(1);
+  });
+
+  it("posts it once per comment, across retries and campaigns", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([campaign, { ...campaign, id: "auto_other" }]);
+    const processor = getProcessor();
+    await expect(processor(createMockJob())).rejects.toThrow();
+    mockPrisma.dmLog.findUnique.mockResolvedValue({ status: "FAILED", attempts: 1, publicReplySentAt: new Date() });
+    await expect(processor({ ...createMockJob(), id: "later_sweep" })).rejects.toThrow();
+
+    expect(followUps()).toHaveLength(1);
+  });
+
+  it.each([
+    ["the DM keyword trigger is off", { dmTriggerEnabled: false }],
+    ["the public reply is off", { publicReplyEnabled: false }],
+    ["there is no keyword to give", { keywords: [], matchAnyWord: true }],
+  ])("stays quiet when %s", async (_label, override) => {
+    mockPrisma.automation.findMany.mockResolvedValue([{ ...campaign, ...override }]);
+    await expect(getProcessor()(createMockJob())).rejects.toThrow();
+    expect(followUps()).toHaveLength(0);
+  });
+
+  it("stays quiet for any other refusal", async () => {
+    mockSendPrivateReply.mockRejectedValue(
+      new MetaApiError(100, 2534014, undefined, "The requested user cannot be found")
+    );
+    await expect(getProcessor()(createMockJob())).rejects.toThrow();
+    expect(followUps()).toHaveLength(0);
+  });
+
+  it("stays quiet when the first public reply never went up", async () => {
+    mockSendCommentReply.mockRejectedValue(new Error("boom"));
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+    expect(mockSendCommentReply).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet when another campaign's message may have been delivered", async () => {
+    mockPrisma.dmLog.findFirst.mockImplementation(
+      async (args: { where?: { dmDeliveryUnconfirmed?: boolean } } = {}) =>
+        args.where?.dmDeliveryUnconfirmed ? { id: "log_other" } : null
+    );
+    await expect(getProcessor()(createMockJob())).rejects.toThrow();
+    expect(followUps()).toHaveLength(0);
+  });
+
+  it("never answers the account's own comment", async () => {
+    await expect(
+      getProcessor()(createMockJob({ ...mockJobData, commenterName: "Owner_Account" }))
+    ).rejects.toThrow();
+    expect(followUps()).toHaveLength(0);
+  });
+
+  it("keeps the refusal as the job's error when the second reply fails", async () => {
+    mockSendCommentReply.mockResolvedValueOnce({ id: "reply_1" }).mockRejectedValueOnce(new Error("blocked"));
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+    expect(mockPrisma.dmLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { publicReplyError: expect.stringContaining("blocked") } })
+    );
   });
 });
