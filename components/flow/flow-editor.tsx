@@ -130,6 +130,8 @@ function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings;
   const [triggerValue, setTriggerValue] = useState<TriggerValue>(() => triggerFromCampaign(record));
   const [triggerDirty, setTriggerDirty] = useState(false);
   const [wide, setWide] = useState(false);
+  // Set by the new-campaign page when the steps were chosen there.
+  const [justCreated] = useState(() => new URLSearchParams(window.location.search).has("created"));
   const [previewMode, setPreviewMode] = useState<"step" | "sim">("step");
   const [menuOpen, setMenuOpen] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -581,6 +583,11 @@ function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings;
 
       {!enabled && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {justCreated && (
+            <strong className="mb-1 block">
+              {t("Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.")}
+            </strong>
+          )}
           {derived
             ? t("Drawn from this campaign's current settings. Nothing is saved until you click Save.")
             : t("Draft: the campaign keeps sending exactly as before until the step engine is switched on.")}{" "}

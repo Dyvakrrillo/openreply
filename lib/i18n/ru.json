@@ -775,5 +775,13 @@
   "Simple": "Простая",
   "Every DM to this account starts this path. Use with care.": "Любое личное сообщение этому аккаунту запускает эти шаги. Используйте осторожно.",
   "A DM containing any of these words starts this path, no comment needed.": "Личное сообщение с любым из этих слов запускает шаги, комментарий не нужен.",
-  "Reply under the post": "Ответ под публикацией"
+  "Reply under the post": "Ответ под публикацией",
+  "How do you want to build it?": "Как вы хотите её построить?",
+  "Simple form": "Простая форма",
+  "A comment, then a message with a link.": "Комментарий, затем сообщение со ссылкой.",
+  "Several steps, with waits and conditions.": "Несколько шагов с паузами и условиями.",
+  "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "Заполните триггер и первое сообщение. Кампания создаётся приостановленной, затем вы добавляете остальные шаги.",
+  "Create and open the steps": "Создать и открыть шаги",
+  "First message": "Первое сообщение",
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Кампания создана и приостановлена. Чтобы закончить: добавьте шаги, нажмите «Save», затем «Включить шаги», затем «Запустить»."
 }

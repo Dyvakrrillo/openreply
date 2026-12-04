@@ -775,5 +775,13 @@
   "Simple": "簡易",
   "Every DM to this account starts this path. Use with care.": "傳給此帳號的每則私訊都會啟動這些步驟，請謹慎使用。",
   "A DM containing any of these words starts this path, no comment needed.": "私訊包含任一關鍵字即可啟動步驟，無需留言。",
-  "Reply under the post": "貼文下的回覆"
+  "Reply under the post": "貼文下的回覆",
+  "How do you want to build it?": "你想如何建立？",
+  "Simple form": "簡易表單",
+  "A comment, then a message with a link.": "有人留言後，傳送一則附連結的訊息。",
+  "Several steps, with waits and conditions.": "多個步驟，可設定等待與條件。",
+  "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "填寫觸發條件和第一則訊息。行銷活動會以暫停狀態建立，之後再新增其他步驟。",
+  "Create and open the steps": "建立並開啟步驟",
+  "First message": "第一則訊息",
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "行銷活動已建立並暫停。完成方式：新增步驟，按「Save」，再按「啟用步驟」，最後按「啟用活動」。"
 }

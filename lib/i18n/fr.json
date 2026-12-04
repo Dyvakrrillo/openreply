@@ -775,5 +775,13 @@
   "Simple": "Simple",
   "Every DM to this account starts this path. Use with care.": "Chaque message privé à ce compte lance ce parcours. À utiliser avec prudence.",
   "A DM containing any of these words starts this path, no comment needed.": "Un message privé contenant un de ces mots lance ce parcours, sans commentaire.",
-  "Reply under the post": "Réponse sous la publication"
+  "Reply under the post": "Réponse sous la publication",
+  "How do you want to build it?": "Comment veux-tu la construire ?",
+  "Simple form": "Formulaire simple",
+  "A comment, then a message with a link.": "Un commentaire, puis un message avec un lien.",
+  "Several steps, with waits and conditions.": "Plusieurs étapes, avec des attentes et des conditions.",
+  "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "Remplis le déclencheur et le premier message. La campagne est créée en pause, puis tu ajoutes les autres étapes.",
+  "Create and open the steps": "Créer et ouvrir le parcours",
+  "First message": "Premier message",
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Campagne créée, en pause. Pour terminer : ajoute tes étapes, clique sur « Enregistrer », puis « Activer le parcours », puis « Mettre en ligne »."
 }

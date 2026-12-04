@@ -27,7 +27,7 @@ import {
   type ImportRow,
 } from "@/lib/import-queue";
 import CampaignHeader, { buttonClass } from "@/components/campaign/campaign-header";
-import { StepCard, Toggle } from "@/components/campaign/controls";
+import { Radio, StepCard, Toggle } from "@/components/campaign/controls";
 import {
   parseKeywords,
   triggerFromCampaign,
@@ -149,6 +149,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [askFirstName, setAskFirstName] = useState(false);
   const [firstNamePromptMessage, setFirstNamePromptMessage] = useState("");
   const [firstNameThanksMessage, setFirstNameThanksMessage] = useState("");
+
+  // How a new campaign is built. Choosing the steps only asks for the trigger
+  // and the first message here; the rest is added on the steps screen.
+  const [kind, setKind] = useState<"form" | "steps">("form");
 
   const [previewTab, setPreviewTab] = useState<PreviewTab>("dm");
 
@@ -331,6 +335,9 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   }, [mode]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  // A CSV import fills the simple form row after row, so it offers no choice.
+  const asSteps = mode === "new" && !importQueue && kind === "steps";
+
   const username =
     accounts.find((a) => a.id === selectedAccountId)?.username ?? "yourbrand";
 
@@ -356,11 +363,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     const problem = triggerProblem(trigger);
     if (problem) return setError(t(problem));
     if (!dmMessage.trim()) return setError(t("Add the DM with the link."));
-    if (clickReminderEnabled && !clickReminderMessage.trim())
+    if (!asSteps && clickReminderEnabled && !clickReminderMessage.trim())
       return setError(t("Add the reminder message, or turn the reminder off."));
-    if (openingDmEnabled && (!openingDmMessage.trim() || !openingDmButtonLabel.trim()))
+    if (!asSteps && openingDmEnabled && (!openingDmMessage.trim() || !openingDmButtonLabel.trim()))
       return setError(t("Your opening DM needs a message and a button label."));
-    if (requireEmail && crmWebhookUrl.trim() && !/^https:\/\/\S+$/.test(crmWebhookUrl.trim()))
+    if (!asSteps && requireEmail && crmWebhookUrl.trim() && !/^https:\/\/\S+$/.test(crmWebhookUrl.trim()))
       return setError(t("The CRM webhook URL must start with https://."));
 
     setSaving(true);
@@ -396,6 +403,29 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       firstNamePromptMessage: requireEmail && askFirstName ? firstNamePromptMessage.trim() : "",
       firstNameThanksMessage: requireEmail && askFirstName ? firstNameThanksMessage.trim() : "",
       isActive: activeValue,
+      // Options hidden by the steps choice must not slip into the campaign.
+      ...(asSteps
+        ? {
+            openingDmEnabled: false,
+            openingDmMessage: null,
+            openingDmButtonLabel: null,
+            requireFollow: false,
+            followPromptMessage: "",
+            followPromptButtonLabel: "",
+            followUpEnabled: false,
+            followUpMessage: "",
+            followUpDelayMinutes: 0,
+            clickReminderEnabled: false,
+            clickReminderMessage: "",
+            requireEmail: false,
+            emailPromptMessage: "",
+            emailInvalidMessage: "",
+            crmWebhookUrl: "",
+            askFirstName: false,
+            firstNamePromptMessage: "",
+            firstNameThanksMessage: "",
+          }
+        : {}),
     };
 
     try {
@@ -413,6 +443,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
             });
       const data = await res.json();
       if (data.success) {
+        if (asSteps) {
+          router.push(`/campaigns/${data.data.id}/flow?created=1`);
+          router.refresh();
+          return;
+        }
         // The post we just assigned is now in use. Reflect it immediately so
         // the picker flags it on the next imported row — the fetch that builds
         // this map doesn't re-run while the builder stays mounted through the
@@ -558,13 +593,43 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                 {importQueue.length > 1 ? t("Skip") : t("Skip & finish")}
               </button>
             )}
-            <button type="button" onClick={() => handleSubmit(false)} disabled={saving} className={buttonClass.secondary}>
-              {t("Save as draft")}
-            </button>
-            <button type="button" onClick={() => handleSubmit(true)} disabled={saving} className={buttonClass.primary}>
-              {saving ? t("Saving…") : t("Go Live")}
-            </button>
+            {asSteps ? (
+              // Always created paused: nothing goes out while the steps are built.
+              <button type="button" onClick={() => handleSubmit(false)} disabled={saving} className={buttonClass.primary}>
+                {saving ? t("Saving…") : t("Create and open the steps")}
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => handleSubmit(false)} disabled={saving} className={buttonClass.secondary}>
+                  {t("Save as draft")}
+                </button>
+                <button type="button" onClick={() => handleSubmit(true)} disabled={saving} className={buttonClass.primary}>
+                  {saving ? t("Saving…") : t("Go Live")}
+                </button>
+              </>
+            )}
           </div>
+        </div>
+      )}
+
+      {mode === "new" && !importQueue && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-bold text-foreground">{t("How do you want to build it?")}</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Radio checked={kind === "form"} onSelect={() => setKind("form")}>
+              <span className="block font-extrabold">{t("Simple form")}</span>
+              <span className="block text-xs font-normal text-muted">{t("A comment, then a message with a link.")}</span>
+            </Radio>
+            <Radio checked={kind === "steps"} onSelect={() => setKind("steps")}>
+              <span className="block font-extrabold">{t("Path")}</span>
+              <span className="block text-xs font-normal text-muted">{t("Several steps, with waits and conditions.")}</span>
+            </Radio>
+          </div>
+          {asSteps && (
+            <p className="text-sm text-muted">
+              {t("Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.")}
+            </p>
+          )}
         </div>
       )}
 
@@ -621,6 +686,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         </StepCard>
 
         <StepCard number={3} title={t("I send in private")}>
+        {!asSteps && (
         <div>
           <h3 className="mb-2 text-sm font-bold text-foreground">{t("They will get")}</h3>
           <div className="rounded-lg border border-border p-3">
@@ -756,9 +822,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
             )}
           </div>
         </div>
+        )}
 
         <div>
-          <h3 className="mb-2 text-sm font-bold text-foreground">{t("And then, they will get")}</h3>
+          <h3 className="mb-2 text-sm font-bold text-foreground">{asSteps ? t("First message") : t("And then, they will get")}</h3>
           <div className="rounded-lg border border-border p-3 space-y-2">
             <span className="text-sm text-foreground">{t("a DM with a link")}</span>
             <textarea
@@ -824,6 +891,8 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               {"{link}"} {t("inserts the tracked link;")} {"{username}"} {t("personalizes.")} {t("{name} shows their first name when known.", { name: "{name}" })}
             </p>
           </div>
+          {!asSteps && (
+          <>
           <div className="mt-3 rounded-lg border border-border p-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-foreground">
@@ -916,6 +985,8 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
         </StepCard>
 
@@ -951,7 +1022,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
             dmTriggerEnabled={dmTriggerEnabled}
             publicReplyEnabled={publicReplyEnabled}
             publicReplyMessage={publicReplyMessages.find((m) => m.trim()) ?? ""}
-            openingDmEnabled={openingDmEnabled}
+            openingDmEnabled={!asSteps && openingDmEnabled}
             openingDmMessage={openingDmMessage}
             openingDmButtonLabel={openingDmButtonLabel}
             revealMessage={dmMessage}
@@ -962,10 +1033,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               secondLinkOpen && Boolean(secondaryDestinationUrl.trim())
             }
             secondLinkButtonLabel={secondaryButtonLabel || defaults.linkButton}
-            requireFollow={requireFollow}
+            requireFollow={!asSteps && requireFollow}
             followPromptMessage={followPromptMessage}
             followPromptButtonLabel={followPromptButtonLabel || defaults.followButton}
-            followUpEnabled={followUpEnabled}
+            followUpEnabled={!asSteps && followUpEnabled}
             followUpMessage={followUpMessage}
             followUpDelayMinutes={followUpDelayMinutes}
           />

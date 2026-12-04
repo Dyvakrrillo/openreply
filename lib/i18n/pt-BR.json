@@ -775,5 +775,13 @@
   "Simple": "Simples",
   "Every DM to this account starts this path. Use with care.": "Toda DM para esta conta inicia estas etapas. Use com cuidado.",
   "A DM containing any of these words starts this path, no comment needed.": "Uma DM com uma destas palavras inicia as etapas, sem precisar comentar.",
-  "Reply under the post": "Resposta na publicação"
+  "Reply under the post": "Resposta na publicação",
+  "How do you want to build it?": "Como você quer montar a campanha?",
+  "Simple form": "Formulário simples",
+  "A comment, then a message with a link.": "Um comentário e depois uma mensagem com link.",
+  "Several steps, with waits and conditions.": "Várias etapas, com esperas e condições.",
+  "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "Preencha o gatilho e a primeira mensagem. A campanha é criada pausada e depois você adiciona as outras etapas.",
+  "Create and open the steps": "Criar e abrir as etapas",
+  "First message": "Primeira mensagem",
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Campanha criada e pausada. Para terminar: adicione as etapas, clique em “Save”, depois “Ativar as etapas” e depois “Ativar”."
 }
