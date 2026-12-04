@@ -26,6 +26,106 @@ function personalize(text: string) {
     .trim();
 }
 
+function BotBubble({
+  avatarUrl,
+  text,
+  buttons,
+  quick,
+}: {
+  avatarUrl: string | null;
+  text: string;
+  buttons: { label: string; link: boolean }[];
+  quick?: string[];
+}) {
+  return (
+    <div className="flex items-end gap-2">
+      <Avatar url={avatarUrl} size={22} />
+      <div className="max-w-[80%] space-y-1.5">
+        <div className="overflow-hidden rounded-2xl rounded-bl-md bg-zinc-800">
+          <p className="whitespace-pre-wrap break-words px-3 py-2 text-sm">{text}</p>
+          {buttons.map((b, j) => (
+            <div key={j} className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium">
+              {b.link ? "🔗 " : ""}
+              {b.label}
+            </div>
+          ))}
+        </div>
+        {quick && (
+          <div className="flex flex-wrap gap-1.5">
+            {quick.map((q) => (
+              <span key={q} className="rounded-full border border-white/30 px-3 py-1 text-xs">
+                {q}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What the selected card alone sends, updated as it is typed. */
+export function StepPreview({
+  step,
+  username,
+  avatarUrl,
+  keyword,
+  publicReply,
+}: {
+  step: FlowStep;
+  username: string;
+  avatarUrl: string | null;
+  keyword: string;
+  publicReply: string;
+}) {
+  const { t } = useI18n();
+  const note = (text: string) => <p className="py-1 text-center text-[11px] text-zinc-400">{text}</p>;
+  const bot = (text: string, buttons: { label: string; link: boolean }[] = []) => (
+    <BotBubble avatarUrl={avatarUrl} text={personalize(text) || "…"} buttons={buttons} />
+  );
+
+  return (
+    <Phone>
+      <div className="flex h-full flex-col text-white">
+        <StatusBar />
+        <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
+          <Avatar url={avatarUrl} size={30} />
+          <span className="text-sm font-semibold">{username}</span>
+        </div>
+        <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
+          {step.type === "trigger" && (
+            <>
+              {note(t("Someone comments “{keyword}”", { keyword }))}
+              {publicReply && (
+                <>
+                  {note(t("Public reply under the comment"))}
+                  <p className="text-sm">
+                    <span className="font-semibold">{username}</span> {personalize(publicReply)}
+                  </p>
+                </>
+              )}
+            </>
+          )}
+          {step.type === "message" &&
+            bot(step.text, step.buttons.map((b) => ({ label: b.label || "…", link: b.kind === "link" })))}
+          {step.type === "followGate" && bot(step.text, [{ label: step.buttonLabel, link: false }])}
+          {step.type === "askEmail" && bot(step.text)}
+          {step.type === "askFirstName" && bot(step.text)}
+          {step.type === "wait" && note(t("⏱ {time} later", { time: formatMinutes(step.minutes, t) }))}
+          {step.type === "condition" &&
+            note(
+              step.check === "clicked"
+                ? t("Clicked a link?")
+                : step.check === "follows"
+                  ? t("Follows you?")
+                  : t("Email already known?")
+            )}
+        </div>
+      </div>
+    </Phone>
+  );
+}
+
 /**
  * Click-through simulation of a flow inside the phone mockup. Each tap on a
  * choice plays the next steps until the flow waits for the person again.
@@ -208,29 +308,7 @@ export default function FlowPreview({
                   <div className="max-w-[80%] rounded-2xl rounded-br-md bg-[#3797f0] px-3 py-2 text-sm">{item.text}</div>
                 </div>
               ) : (
-                <div key={i} className="flex items-end gap-2">
-                  <Avatar url={avatarUrl} size={22} />
-                  <div className="max-w-[80%] space-y-1.5">
-                    <div className="overflow-hidden rounded-2xl rounded-bl-md bg-zinc-800">
-                      <p className="whitespace-pre-wrap break-words px-3 py-2 text-sm">{item.text}</p>
-                      {item.buttons.map((b, j) => (
-                        <div key={j} className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium">
-                          {b.link ? "🔗 " : ""}
-                          {b.label}
-                        </div>
-                      ))}
-                    </div>
-                    {item.quick && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.quick.map((q) => (
-                          <span key={q} className="rounded-full border border-white/30 px-3 py-1 text-xs">
-                            {q}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <BotBubble key={i} avatarUrl={avatarUrl} text={item.text} buttons={item.buttons} quick={item.quick} />
               )
             )}
           </div>

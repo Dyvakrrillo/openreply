@@ -3,7 +3,9 @@
 /* ManyChat Alternative — Design System
    Plain and functional. No gradients, glass, glow, or animation. */
 
-@theme inline {
+/* Not `inline`: utilities read these variables, so `.app-theme` below can
+   restyle the signed-in app while the public pages keep these values. */
+@theme {
   --color-background: #ffffff;
   --color-foreground: #18181b;
   --color-surface: #f7f7f8;
@@ -106,3 +108,32 @@ select:focus-visible {
   font-display: swap;
 }
 .zernio-sponsor { font-family: 'Zernio Geist', sans-serif; }
+
+/* Signed-in app and sign-in page: "Prune" palette, rounder type and shapes. */
+.app-theme {
+  --color-foreground: #221c35;
+  --color-surface: #f7f5fb;
+  --color-surface-hover: #efeafb;
+  --color-border: #e6e2ef;
+  --color-border-hover: #cfc9de;
+  --color-muted: #625c75;
+  --color-accent: #5b3fa8;
+  --color-accent-hover: #43297f;
+  --color-success: #137a4b;
+  --color-error: #b3261e;
+  --color-warning: #8a5300;
+  --font-sans: var(--font-app), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+  color: var(--color-foreground);
+  background: var(--color-surface);
+}
+.app-theme .panel {
+  background: var(--color-background);
+  border-radius: 14px;
+}
+.app-theme :is(button, a, input, textarea, select).rounded {
+  border-radius: 10px;
+}
+.app-theme :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+  background-color: var(--color-background);
+}

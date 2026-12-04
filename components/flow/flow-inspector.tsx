@@ -68,6 +68,7 @@ export default function FlowInspector({
   onDelete,
   onClose,
   editTriggerHref,
+  triggerContent,
 }: {
   step: FlowStep;
   title: string;
@@ -75,6 +76,8 @@ export default function FlowInspector({
   onDelete: () => void;
   onClose: () => void;
   editTriggerHref: string;
+  /** The trigger settings, when they are edited here rather than in the form. */
+  triggerContent?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const set = (patch: Partial<FlowStep>) => onChange({ ...step, ...patch } as FlowStep);
@@ -82,16 +85,20 @@ export default function FlowInspector({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-accent">{t("You are editing")}</p>
+          <p className="truncate text-sm font-extrabold text-foreground">{title}</p>
+        </div>
         <button onClick={onClose} className="rounded p-1 text-muted hover:bg-surface hover:text-foreground" aria-label={t("Close")}>
           ✕
         </button>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {step.type === "trigger" && (
+        {step.type === "trigger" && triggerContent}
+        {step.type === "trigger" && !triggerContent && (
           <div className="space-y-3 text-sm text-muted">
-            <p>{t("The trigger (posts, keywords, public reply) is set in the campaign form.")}</p>
+            <p>{t("Until the steps are switched on, the trigger is set in the form.")}</p>
             <a href={editTriggerHref} className="inline-block rounded-lg border border-border px-3 py-1.5 text-foreground hover:bg-surface">
               {t("Edit the trigger")}
             </a>

@@ -3,7 +3,8 @@
 /**
  * Campaigns List Page
  *
- * Shows all campaigns as cards with toggle and delete.
+ * Shows all campaigns as cards with toggle and delete. A card opens the one
+ * editing screen of its campaign: the steps, or the simple form.
  */
 
 import { useI18n } from "@/lib/i18n/provider";
@@ -12,6 +13,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AccountSelect, { type AccountOption } from "@/components/account-select";
 import { readCache, writeCache } from "@/lib/client-cache";
+import { ModePill, StatusPill, buttonClass } from "@/components/campaign/campaign-header";
+import { Toggle } from "@/components/campaign/controls";
 
 interface Campaign {
   id: string;
@@ -34,6 +37,8 @@ interface Campaign {
   followPromptMessage: string | null;
   followPromptButtonLabel: string | null;
   isActive: boolean;
+  flowEnabled?: boolean;
+  flow?: { steps?: unknown[] } | null;
   wholeWordMatch: boolean;
   instagramAccountId: string;
   instagramAccount: {
@@ -299,13 +304,13 @@ export default function CampaignsPage() {
           )}
           <Link
             href="/campaigns/import"
-            className="flex-1 rounded border border-border px-4 py-2 text-center text-sm font-medium text-muted hover:text-foreground sm:flex-none"
+            className={`${buttonClass.secondary} flex-1 text-center sm:flex-none`}
           >
             {t("Import")}
           </Link>
           <Link
             href="/campaigns/new"
-            className="flex-1 rounded bg-accent px-4 py-2 text-center text-sm font-medium text-white hover:bg-accent-hover sm:flex-none"
+            className={`${buttonClass.primary} flex-1 text-center sm:flex-none`}
           >
             {t("New Campaign")}
           </Link>
@@ -367,11 +372,13 @@ export default function CampaignsPage() {
       <div className="space-y-3">
         {filtered.map((auto) => {
           const videoUrl = auto.postId ? videos[auto.postId] : undefined;
+          const path = Boolean(auto.flowEnabled);
+          const openHref = `/campaigns/${auto.id}/${path ? "flow" : "edit"}`;
           return (
           <div
             key={auto.id}
-            onClick={() => router.push(`/campaigns/${auto.id}`)}
-            className="panel rounded p-4 hover:border-border-hover transition-all cursor-pointer"
+            onClick={() => router.push(openHref)}
+            className="panel border p-4 hover:border-border-hover transition-all cursor-pointer"
           >
             {/* Wraps rather than compressing: on a phone the action buttons drop
                 to their own line instead of squeezing the campaign summary. */}
@@ -419,30 +426,23 @@ export default function CampaignsPage() {
               )}
               <div className="min-w-[12rem] flex-1">
                 <div className="flex flex-wrap items-center gap-2 mb-2">
-                  <h3 className="text-sm font-semibold truncate">{auto.name}</h3>
+                  <h3 className="truncate text-base font-extrabold">{auto.name}</h3>
+                  <StatusPill active={auto.isActive} />
+                  <ModePill path={path} steps={auto.flow?.steps?.length} />
                   <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted">
                     @{auto.instagramAccount.username}
-                  </span>
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      auto.isActive
-                        ? "bg-success/10 text-success"
-                        : "bg-zinc-500/10 text-muted"
-                    }`}
-                  >
-                    {auto.isActive ? t("Active") : t("Paused")}
                   </span>
                   {auto.pendingNextReel && (
                     <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-warning">
                       {t("Waiting for next reel")}
                     </span>
                   )}
-                  {auto.requireFollow && (
+                  {!path && auto.requireFollow && (
                     <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
                       {t("Follow gate")}
                     </span>
                   )}
-                  {auto.trackedLinks.length >= 2 && (
+                  {!path && auto.trackedLinks.length >= 2 && (
                     <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
                       {t("2 links")}
                     </span>
@@ -450,25 +450,37 @@ export default function CampaignsPage() {
                 </div>
 
                 {/* Keywords */}
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {auto.keywords.map((kw) => (
+                <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                  {auto.matchAnyWord && <span className="text-xs text-muted">{t("Any comment")}</span>}
+                  {auto.keywords.slice(0, 4).map((kw) => (
                     <span
                       key={kw}
-                      className="px-2 py-0.5 rounded-md bg-accent/10 text-accent text-xs font-medium border border-accent/10"
+                      className="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-bold text-accent-hover"
                     >
                       {kw}
                     </span>
                   ))}
+                  {auto.keywords.length > 4 && (
+                    <span className="text-xs font-bold text-muted" title={auto.keywords.slice(4).join(", ")}>
+                      +{auto.keywords.length - 4}
+                    </span>
+                  )}
                 </div>
 
-                {/* DM preview */}
-                <p className="text-sm text-muted truncate">&ldquo;{auto.dmMessage}{t("”")}</p>
+                {path ? (
+                  <p className="text-sm text-muted">{t("Private messages: see the steps.")}</p>
+                ) : (
+                  <>
+                    {/* DM preview */}
+                    <p className="text-sm text-muted truncate">&ldquo;{auto.dmMessage}{t("”")}</p>
 
-                {/* Tracked link sent */}
-                {auto.trackedLinks[0]?.trackedUrl && (
-                  <p className="mt-2 truncate font-mono text-xs text-zinc-500">
-                    {auto.trackedLinks[0].trackedUrl}
-                  </p>
+                    {/* Tracked link sent */}
+                    {auto.trackedLinks[0]?.trackedUrl && (
+                      <p className="mt-2 truncate font-mono text-xs text-zinc-500">
+                        {auto.trackedLinks[0].trackedUrl}
+                      </p>
+                    )}
+                  </>
                 )}
 
                 {/* Stats */}
@@ -509,30 +521,19 @@ export default function CampaignsPage() {
                 className="ml-auto flex items-center gap-2"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Copy reel URL */}
-                {auto.postUrl && (
-                  <button
-                    onClick={() => void copyReelUrl(auto)}
-                    className="shrink-0 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-border-hover hover:text-foreground"
-                  >
-                    {copiedId === auto.id ? t("Copied!") : t("Copy URL")}
-                  </button>
+                {copiedId === auto.id && (
+                  <span role="status" className="text-xs font-bold text-success">{t("Copied!")}</span>
                 )}
+                <a href={openHref} className={buttonClass.primary}>{t("Open")}</a>
+                <Link href={`/campaigns/${auto.id}`} className={buttonClass.secondary}>{t("Results")}</Link>
                 {/* Toggle */}
-                <button
-                  onClick={() => toggleActive(auto.id, auto.isActive)}
-                  className={`
-                    relative w-11 h-6 rounded-full transition-colors
-                    ${auto.isActive ? "bg-accent" : "bg-zinc-300"}
-                  `}
-                >
-                  <span
-                    className={`
-                      absolute top-1 w-4 h-4 rounded-full bg-white transition-transform shadow-sm
-                      ${auto.isActive ? "left-6" : "left-1"}
-                    `}
+                <div className="flex items-center gap-2">
+                  <Toggle
+                    on={auto.isActive}
+                    onToggle={() => toggleActive(auto.id, auto.isActive)}
+                    label={`${auto.isActive ? t("Pause") : t("Go Live")} : ${auto.name}`}
                   />
-                </button>
+                </div>
 
                 {/* Kebab menu */}
                 <div className="relative">
@@ -551,7 +552,15 @@ export default function CampaignsPage() {
                         className="fixed inset-0 z-10"
                         onClick={() => setMenuOpenId(null)}
                       />
-                      <div className="absolute right-0 z-20 mt-1 w-36 overflow-hidden rounded-lg border border-border bg-surface shadow-lg">
+                      <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-border bg-background shadow-lg">
+                        {auto.postUrl && (
+                          <button
+                            onClick={() => void copyReelUrl(auto)}
+                            className="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                          >
+                            {t("Copy URL")}
+                          </button>
+                        )}
                         <button
                           onClick={() => void duplicateAutomation(auto.id)}
                           className="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"

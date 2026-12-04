@@ -24,13 +24,13 @@ export const ADDABLE_STEPS: FlowStepType[] = [
 ];
 
 export const STEP_ACCENTS: Record<FlowStepType, string> = {
-  trigger: "bg-zinc-900 text-white",
-  message: "bg-gradient-to-br from-fuchsia-500 via-pink-500 to-amber-400 text-white",
-  followGate: "bg-sky-500 text-white",
-  askEmail: "bg-violet-500 text-white",
-  askFirstName: "bg-violet-500 text-white",
-  wait: "bg-amber-500 text-white",
-  condition: "bg-emerald-500 text-white",
+  trigger: "bg-accent-hover text-white",
+  message: "bg-accent text-white",
+  followGate: "bg-accent text-white",
+  askEmail: "bg-accent text-white",
+  askFirstName: "bg-accent text-white",
+  wait: "bg-amber-600 text-white",
+  condition: "bg-emerald-700 text-white",
 };
 
 export function createStep(

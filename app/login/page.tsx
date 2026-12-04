@@ -3,6 +3,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { getCampaignTemplate } from "@/lib/templates/campaign-templates";
 import { DemoNotice } from "@/components/demo-notice";
 import { isPublicDemoHost } from "@/lib/env";
+import { appFont } from "@/components/app-font";
 
 const GITHUB_URL = "https://github.com/diwenne/openreply";
 const SETUP_DOCS_URL = `${GITHUB_URL}/blob/main/docs/setup.md`;
@@ -27,7 +28,7 @@ export default async function LoginPage({
   const { t } = await getI18n();
   if (await isPublicDemoHost()) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6">
+      <div className={`app-theme ${appFont.variable} min-h-screen flex items-center justify-center px-6`}>
         <div className="w-full max-w-md text-center">
           <h1 className="text-2xl font-semibold text-foreground">
             OpenReply
@@ -70,7 +71,7 @@ export default async function LoginPage({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6">
+    <div className={`app-theme ${appFont.variable} min-h-screen flex items-center justify-center px-6`}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-semibold text-foreground">

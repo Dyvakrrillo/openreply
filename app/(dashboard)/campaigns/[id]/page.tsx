@@ -1,17 +1,17 @@
 "use client";
 
 /**
- * Campaign Detail
+ * Campaign results
  *
- * Clicking a campaign opens this read-only view: a summary of the automation
- * on the left, and Insights / Preview tabs on the right. Edit and Stop/Resume
- * live in the top bar.
+ * The read-only tab of a campaign: its figures, then what it does. A campaign
+ * running on its steps only shows its trigger here, because its messages live
+ * on the steps screen; a simple campaign also shows its messages and preview.
  */
 
 import { useI18n } from "@/lib/i18n/provider";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import CampaignHeader, { buttonClass } from "@/components/campaign/campaign-header";
 import CampaignPreview, { type PreviewTab } from "@/components/campaign-preview";
 import { useMessageDefaults } from "@/components/use-message-defaults";
 
@@ -42,6 +42,7 @@ interface Campaign {
   publicReplyEnabled: boolean;
   publicReplyMessage: string | null;
   publicReplyMessages: string[];
+  flowEnabled?: boolean;
   isActive: boolean;
   instagramAccountId: string;
   instagramAccount: { username: string };
@@ -59,8 +60,6 @@ interface Campaign {
   };
 }
 
-type Tab = "insights" | "preview";
-
 export default function CampaignDetailPage() {
   const { t } = useI18n();
   const { defaults } = useMessageDefaults();
@@ -72,7 +71,6 @@ export default function CampaignDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [postThumb, setPostThumb] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("insights");
   const [previewTab, setPreviewTab] = useState<PreviewTab>("dm");
   const [busy, setBusy] = useState(false);
 
@@ -174,31 +172,9 @@ export default function CampaignDetailPage() {
     { label: t("Failed"), value: campaign.analytics.failed },
   ];
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
-      {/* Left: config summary */}
-      <div className="space-y-6">
-        <div className="flex items-center gap-2">
-          <Link
-            href="/campaigns"
-            className="text-sm text-muted hover:text-foreground"
-          >
-            {t("← Campaigns")}
-          </Link>
-        </div>
-        <div className="flex items-center gap-2">
-          <h1 className="truncate text-lg font-semibold">{campaign.name}</h1>
-          <span
-            className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${
-              campaign.isActive
-                ? "bg-success/10 text-success"
-                : "bg-zinc-500/10 text-muted"
-            }`}
-          >
-            {campaign.isActive ? t("LIVE") : t("Paused")}
-          </span>
-        </div>
-
+  const path = Boolean(campaign.flowEnabled);
+  const triggerSummary = (
+    <>
         <Summary title={t("When someone comments on")}>
           <div className="flex items-center gap-3">
             {postThumb ? (
@@ -234,6 +210,48 @@ export default function CampaignDetailPage() {
             </div>
           )}
         </Summary>
+    </>
+  );
+
+  return (
+    <div className="space-y-5">
+      <CampaignHeader
+        campaignId={campaign.id}
+        name={campaign.name}
+        isActive={campaign.isActive}
+        path={path}
+        tab="results"
+        actions={
+          <button onClick={toggleActive} disabled={busy} className={buttonClass.secondary}>
+            {campaign.isActive ? t("Stop") : t("Resume")}
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {metrics.map((m) => (
+          <div key={m.label} className="panel border p-4">
+            <p className="text-sm font-semibold text-muted">{m.label}</p>
+            <p className="mt-1 text-3xl font-extrabold text-foreground">{m.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {path ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="panel space-y-5 border p-4 sm:p-5">{triggerSummary}</div>
+          <div className="panel flex flex-col items-start gap-3 border p-4 sm:p-5">
+            <h2 className="text-base font-extrabold text-foreground">{t("The private messages")}</h2>
+            <p className="text-sm text-muted">{t("They are all in the steps, where you can read, edit and try them.")}</p>
+            <a href={`/campaigns/${campaign.id}/flow`} className={buttonClass.primary}>
+              {t("Open the steps")}
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="panel min-w-0 space-y-5 border p-4 sm:p-5">
+            {triggerSummary}
 
         {campaign.openingDmEnabled && (
           <Summary title={t("They will get an opening DM")}>
@@ -305,61 +323,9 @@ export default function CampaignDetailPage() {
             </p>
           </Summary>
         )}
-      </div>
-
-      {/* Right: top bar + tabs */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 border-b border-border pb-3">
-          <div className="flex gap-4">
-            <TabButton active={tab === "insights"} onClick={() => setTab("insights")}>
-              {t("Insights")}
-            </TabButton>
-            <TabButton active={tab === "preview"} onClick={() => setTab("preview")}>
-              {t("Preview")}
-            </TabButton>
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/campaigns/${campaign.id}/flow`}
-              className="rounded border border-accent/40 px-3 py-1.5 text-sm text-accent hover:bg-accent/10"
-            >
-              {t("Steps canvas")}
-            </Link>
-            <Link
-              href={`/campaigns/${campaign.id}/edit`}
-              className="rounded border border-border px-3 py-1.5 text-sm text-muted hover:text-foreground"
-            >
-              {t("Edit")}
-            </Link>
-            <button
-              onClick={toggleActive}
-              disabled={busy}
-              className={`rounded border px-3 py-1.5 text-sm disabled:opacity-50 ${
-                campaign.isActive
-                  ? "border-error/30 text-error hover:bg-error/10"
-                  : "border-success/30 text-success hover:bg-success/10"
-              }`}
-            >
-              {campaign.isActive ? t("Stop") : t("Resume")}
-            </button>
-          </div>
-        </div>
-
-        {tab === "insights" && (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {metrics.map((m) => (
-              <div key={m.label} className="panel rounded p-4">
-                <p className="text-sm text-muted">{m.label}</p>
-                <p className="mt-1 text-2xl font-semibold text-foreground">
-                  {m.value}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tab === "preview" && (
-          <div className="flex justify-center sm:justify-start">
+          <div className="flex min-w-0 flex-col items-center gap-3 lg:sticky lg:top-0 lg:self-start lg:[@media(max-height:1000px)]:[zoom:0.84]">
+            <p className="self-start text-sm font-bold text-foreground">{t("Phone preview")}</p>
           <CampaignPreview
             tab={previewTab}
             onTabChange={setPreviewTab}
@@ -395,8 +361,8 @@ export default function CampaignDetailPage() {
             followUpDelayMinutes={campaign.followUpDelayMinutes ?? 0}
           />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -415,28 +381,5 @@ function FieldBox({ children }: { children: React.ReactNode }) {
     <div className="rounded border border-border bg-surface px-3 py-2 text-sm text-foreground">
       {children}
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`border-b-2 pb-2 text-sm font-medium ${
-        active
-          ? "border-accent text-foreground"
-          : "border-transparent text-muted hover:text-foreground"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

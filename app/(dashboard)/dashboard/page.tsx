@@ -3,13 +3,15 @@
 /**
  * Dashboard Home Page
  *
- * Overview cards, 7-day chart, and recent activity feed.
+ * Three headline figures and a line of details, 7-day chart, keywords and
+ * recent activity feed.
  */
 
 import { useI18n } from "@/lib/i18n/provider";
 import { useEffect, useState } from "react";
 import AccountSelect, { type AccountOption } from "@/components/account-select";
-import StatCard from "@/components/stat-card";
+import Link from "next/link";
+import { buttonClass } from "@/components/campaign/campaign-header";
 import StatusBadge from "@/components/status-badge";
 
 interface DashboardStats {
@@ -70,12 +72,11 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="panel rounded p-5 h-32">
-              <div className="w-10 h-10 rounded bg-surface-hover" />
-              <div className="mt-4 h-6 w-16 bg-surface-hover rounded" />
-              <div className="mt-2 h-4 w-24 bg-surface-hover/60 rounded" />
+        <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="panel h-32 border p-5">
+              <div className="h-4 w-24 rounded bg-surface-hover/60" />
+              <div className="mt-4 h-9 w-20 rounded bg-surface-hover" />
             </div>
           ))}
         </div>
@@ -105,32 +106,46 @@ export default function DashboardPage() {
             </a>
           </p>
         </div>
-        {stats && stats.instagramAccounts.length > 1 && (
-          <AccountSelect
-            accounts={stats.instagramAccounts}
-            value={selectedAccountId}
-            onChange={handleAccountChange}
-          />
-        )}
+        <div className="flex flex-wrap items-end gap-3">
+          {stats && stats.instagramAccounts.length > 1 && (
+            <AccountSelect
+              accounts={stats.instagramAccounts}
+              value={selectedAccountId}
+              onChange={handleAccountChange}
+            />
+          )}
+          <Link href="/campaigns" className={buttonClass.secondary}>{t("Campaigns")}</Link>
+          <Link href="/campaigns/new" className={buttonClass.primary}>{t("New Campaign")}</Link>
+        </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-        <StatCard
-          label={t("Active Campaigns")}
-          value={stats?.activeAutomations ?? 0}
-        />
-        <StatCard label={t("DMs Sent")} value={stats?.dmsSentMonth ?? 0} />
-        <StatCard label={t("Skipped")} value={stats?.dmsSkippedMonth ?? 0} />
-        <StatCard label={t("Failed")} value={stats?.dmsFailedMonth ?? 0} />
-        <StatCard label={t("Clicks")} value={stats?.clicksThisMonth ?? 0} />
-        <StatCard label={t("CTR")} value={`${stats?.ctrThisMonth ?? 0}%`} />
+      {/* The three figures that matter, then the details on one line */}
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+          {[
+            { label: t("Active Campaigns"), value: stats?.activeAutomations ?? 0, note: null },
+            { label: t("DMs Sent"), value: stats?.dmsSentMonth ?? 0, note: t("this month") },
+            { label: t("CTR"), value: `${stats?.ctrThisMonth ?? 0}%`, note: t("this month") },
+          ].map((figure) => (
+            <div key={figure.label} className="panel border p-4 sm:p-5">
+              <p className="text-sm font-bold text-muted">{figure.label}</p>
+              <p className="mt-1 text-4xl font-extrabold text-foreground">{figure.value}</p>
+              <p className="mt-0.5 min-h-4 text-xs text-muted">{figure.note}</p>
+            </div>
+          ))}
+        </div>
+        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+          <span className="font-bold text-foreground">{t("This month")}</span>
+          <span>{t("Clicks")} : <b className="text-foreground">{stats?.clicksThisMonth ?? 0}</b></span>
+          <span>{t("Skipped")} : <b className="text-foreground">{stats?.dmsSkippedMonth ?? 0}</b></span>
+          <span>{t("Failed")} : <b className="text-foreground">{stats?.dmsFailedMonth ?? 0}</b></span>
+        </p>
       </div>
 
       {/* Chart + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-6 gap-4 sm:gap-6">
         {/* 7-Day Chart */}
-        <div className="lg:col-span-3 panel rounded p-4 sm:p-6">
+        <div className="lg:col-span-3 panel border p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-foreground mb-6">{t("DMs — Last 7 Days")}</h2>
           <div className="flex items-end gap-1.5 h-40 sm:gap-2">
             {stats?.dailyDMs.map((day) => (
@@ -154,7 +169,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Top Keywords */}
-        <div className="lg:col-span-1 panel rounded p-4 sm:p-6">
+        <div className="lg:col-span-1 panel border p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-foreground mb-4">{t("Top Keywords")}</h2>
           <div className="space-y-3">
             {stats?.topKeywords.length === 0 && (
@@ -172,7 +187,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Recent Activity */}
-        <div className="lg:col-span-2 panel rounded p-4 sm:p-6">
+        <div className="lg:col-span-2 panel border p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-foreground mb-4">{t("Recent Activity")}</h2>
           <div className="space-y-3 max-h-60 overflow-y-auto">
             {stats?.recentLogs.length === 0 && (

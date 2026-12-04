@@ -3,8 +3,10 @@
 /**
  * Campaign Builder
  *
- * Two-pane campaign editor: a control panel on the left and a live phone
- * preview on the right. Used for both creating and editing a campaign.
+ * The simple campaign form: three numbered blocks on the left, in the order
+ * things happen, and a live phone preview on the right. Used for creating and
+ * editing a campaign. A campaign running on its steps has no form: it opens on
+ * the steps screen instead.
  *
  * Turn 1 wires the fully-functional pieces: trigger scope (specific / any /
  * next post), match mode (specific words / any word), the opening + reveal DM
@@ -17,7 +19,6 @@ import { useMessageDefaults } from "@/components/use-message-defaults";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import AccountSelect, { type AccountOption } from "@/components/account-select";
-import PostPicker from "@/components/post-picker";
 import CampaignPreview, { type PreviewTab } from "@/components/campaign-preview";
 import { readCache, writeCache } from "@/lib/client-cache";
 import {
@@ -25,21 +26,21 @@ import {
   IMPORT_ACCOUNT_KEY,
   type ImportRow,
 } from "@/lib/import-queue";
+import CampaignHeader, { buttonClass } from "@/components/campaign/campaign-header";
+import { StepCard, Toggle } from "@/components/campaign/controls";
+import {
+  parseKeywords,
+  triggerFromCampaign,
+  triggerPayload,
+  triggerProblem,
+  type TriggerSource,
+  type TriggerValue,
+} from "@/components/campaign/trigger";
+import { PublicReplyFields, TriggerWhenFields } from "@/components/campaign/trigger-fields";
 
-type TriggerScope = "specific" | "any" | "next";
-type MatchMode = "specific" | "any";
-
-interface LoadedCampaign {
+interface LoadedCampaign extends TriggerSource {
   id: string;
   name: string;
-  postId: string | null;
-  postUrl: string | null;
-  pendingNextReel: boolean;
-  matchAnyPost: boolean;
-  keywords: string[];
-  matchAnyWord: boolean;
-  wholeWordMatch?: boolean;
-  dmTriggerEnabled: boolean;
   dmMessage: string;
   openingDmEnabled: boolean;
   openingDmMessage: string | null;
@@ -52,6 +53,7 @@ interface LoadedCampaign {
   followUpMessage: string | null;
   followUpDelayMinutes: number | null;
   clickReminderEnabled?: boolean;
+  flow?: unknown;
   flowEnabled?: boolean;
   clickReminderMessage?: string | null;
   clickReminderDelayMinutes?: number | null;
@@ -62,85 +64,26 @@ interface LoadedCampaign {
   askFirstName?: boolean;
   firstNamePromptMessage?: string | null;
   firstNameThanksMessage?: string | null;
-  publicReplyEnabled: boolean;
-  publicReplyMessage: string | null;
-  publicReplyMessages: string[];
   isActive: boolean;
   instagramAccountId: string;
   trackedLinks?: { destinationUrl: string; label?: string | null }[];
 }
 
+const EMPTY_TRIGGER: TriggerValue = {
+  triggerScope: "specific",
+  postId: null,
+  postUrl: null,
+  matchMode: "specific",
+  keywordText: "",
+  wholeWordMatch: true,
+  dmTriggerEnabled: false,
+  publicReplyEnabled: false,
+  publicReplyMessages: [""],
+};
+
 interface CampaignBuilderProps {
   mode: "new" | "edit";
   campaignId?: string;
-}
-
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-      {children}
-    </div>
-  );
-}
-
-function Radio({
-  checked,
-  onSelect,
-  children,
-}: {
-  checked: boolean;
-  onSelect: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${
-        checked ? "border-accent bg-accent/5" : "border-border hover:border-border-hover"
-      }`}
-    >
-      <span
-        className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
-          checked ? "border-accent" : "border-zinc-500"
-        }`}
-      >
-        {checked && <span className="h-2 w-2 rounded-full bg-accent" />}
-      </span>
-      <span className="flex-1 text-foreground">{children}</span>
-    </button>
-  );
-}
-
-function Toggle({
-  on,
-  onToggle,
-}: {
-  on: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-        on ? "bg-accent" : "bg-zinc-300"
-      }`}
-    >
-      <span
-        className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-transform ${
-          on ? "left-6" : "left-1"
-        }`}
-      />
-    </button>
-  );
 }
 
 export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderProps) {
@@ -162,24 +105,19 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isActive, setIsActive] = useState(true);
 
-  const [triggerScope, setTriggerScope] = useState<TriggerScope>("specific");
-  const [postId, setPostId] = useState<string | null>(null);
-  const [postUrl, setPostUrl] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState<TriggerValue>(EMPTY_TRIGGER);
   const [postThumb, setPostThumb] = useState<string | null>(null);
   const [postCaption, setPostCaption] = useState("");
+  const { triggerScope, postId, dmTriggerEnabled, publicReplyEnabled, publicReplyMessages } = trigger;
+
+  function changeTrigger(patch: Partial<TriggerValue>) {
+    setTrigger((v) => ({ ...v, ...patch }));
+  }
 
   // Post IDs already tied to another automation on this account, so the picker
   // can flag them and the user knows not to double-assign. Maps postId ->
   // the campaign name using it (for the tooltip).
   const [usedPosts, setUsedPosts] = useState<Record<string, string>>({});
-
-  const [matchMode, setMatchMode] = useState<MatchMode>("specific");
-  const [keywordText, setKeywordText] = useState("");
-  const [wholeWordMatch, setWholeWordMatch] = useState(true);
-  const [dmTriggerEnabled, setDmTriggerEnabled] = useState(false);
-
-  const [publicReplyEnabled, setPublicReplyEnabled] = useState(false);
-  const [publicReplyMessages, setPublicReplyMessages] = useState<string[]>([""]);
 
   const [openingDmEnabled, setOpeningDmEnabled] = useState(false);
   const [openingDmMessage, setOpeningDmMessage] = useState("");
@@ -201,6 +139,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [followUpDelayMinutes, setFollowUpDelayMinutes] = useState(0);
   const [clickReminderEnabled, setClickReminderEnabled] = useState(false);
   const [flowEnabled, setFlowEnabled] = useState(false);
+  const [hasDraftFlow, setHasDraftFlow] = useState(false);
   const [clickReminderMessage, setClickReminderMessage] = useState("");
   const [clickReminderDelayMinutes, setClickReminderDelayMinutes] = useState(60);
   const [requireEmail, setRequireEmail] = useState(false);
@@ -218,14 +157,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [importQueue, setImportQueue] = useState<ImportRow[] | null>(null);
   const [importTotal, setImportTotal] = useState(0);
 
-  const keywords = useMemo(
-    () =>
-      keywordText
-        .split(",")
-        .map((k) => k.trim())
-        .filter(Boolean),
-    [keywordText]
-  );
+  const keywords = useMemo(() => parseKeywords(trigger.keywordText), [trigger.keywordText]);
 
   // Fetch the connected account's real avatar for the preview (cache-first so
   // it shows instantly on a return visit instead of a blank circle).
@@ -279,25 +211,16 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         if (!payload.success) return setNotFound(true);
         const c = (payload.data as LoadedCampaign[]).find((x) => x.id === campaignId);
         if (!c) return setNotFound(true);
+        // One editing screen per campaign: running on its steps, it opens there.
+        if (c.flowEnabled) {
+          setFlowEnabled(true);
+          router.replace(`/campaigns/${c.id}/flow`);
+          return;
+        }
+        setHasDraftFlow(Boolean(c.flow));
         setName(c.name);
         setSelectedAccountId(c.instagramAccountId);
-        setTriggerScope(
-          c.matchAnyPost ? "any" : c.pendingNextReel ? "next" : "specific"
-        );
-        setPostId(c.postId);
-        setPostUrl(c.postUrl);
-        setMatchMode(c.matchAnyWord ? "any" : "specific");
-        setKeywordText(c.keywords.join(", "));
-        setWholeWordMatch(c.wholeWordMatch ?? true);
-        setDmTriggerEnabled(c.dmTriggerEnabled ?? false);
-        setPublicReplyEnabled(c.publicReplyEnabled);
-        setPublicReplyMessages(
-          c.publicReplyMessages?.length
-            ? c.publicReplyMessages
-            : c.publicReplyMessage
-              ? [c.publicReplyMessage]
-              : [""]
-        );
+        setTrigger(triggerFromCampaign(c));
         setOpeningDmEnabled(c.openingDmEnabled);
         setOpeningDmMessage(c.openingDmMessage ?? "");
         setOpeningDmButtonLabel(c.openingDmButtonLabel ?? "");
@@ -320,7 +243,6 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         setFollowUpMessage(c.followUpMessage ?? "");
         setFollowUpDelayMinutes(c.followUpDelayMinutes ?? 0);
         setClickReminderEnabled(c.clickReminderEnabled ?? false);
-        setFlowEnabled(c.flowEnabled ?? false);
         setClickReminderMessage(c.clickReminderMessage ?? "");
         setClickReminderDelayMinutes(c.clickReminderDelayMinutes ?? 60);
         setRequireEmail(c.requireEmail ?? false);
@@ -333,7 +255,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
-  }, [mode, campaignId]);
+  }, [mode, campaignId, router]);
 
   // Track which posts on the selected account are already assigned to an
   // automation, so the picker can highlight them. The campaign being edited is
@@ -364,16 +286,19 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   // unset so the user picks it per row.
   function prefillFromRow(row: ImportRow) {
     setName(row.name ?? "");
-    setTriggerScope("specific");
-    setPostId(null);
-    setPostUrl(null);
+    setTrigger((v) => ({
+      ...v,
+      triggerScope: "specific",
+      postId: null,
+      postUrl: null,
+      matchMode: "specific",
+      keywordText: (row.keywords ?? []).join(", "),
+      publicReplyEnabled: Boolean(row.publicReply),
+      publicReplyMessages: row.publicReply ? [row.publicReply] : [""],
+    }));
     setPostThumb(null);
     setPostCaption("");
-    setMatchMode("specific");
-    setKeywordText((row.keywords ?? []).join(", "));
     setDmMessage(row.dmMessage ?? "");
-    setPublicReplyEnabled(Boolean(row.publicReply));
-    setPublicReplyMessages(row.publicReply ? [row.publicReply] : [""]);
     const hasOpening = Boolean(row.openingDmMessage);
     setOpeningDmEnabled(hasOpening);
     setOpeningDmMessage(row.openingDmMessage ?? "");
@@ -415,8 +340,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     thumb?: string,
     caption?: string
   ) {
-    setPostId(id);
-    setPostUrl(url ?? null);
+    changeTrigger({ postId: id, postUrl: url ?? null });
     setPostThumb(thumb ?? null);
     setPostCaption(caption ?? "");
   }
@@ -429,10 +353,8 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     setError(null);
 
     if (!selectedAccountId) return setError(t("Connect an Instagram account first."));
-    if (triggerScope === "specific" && !postId)
-      return setError(t("Pick a post or reel to trigger the campaign."));
-    if (matchMode === "specific" && keywords.length === 0)
-      return setError(t("Add at least one keyword, or switch to any word."));
+    const problem = triggerProblem(trigger);
+    if (problem) return setError(t(problem));
     if (!dmMessage.trim()) return setError(t("Add the DM with the link."));
     if (clickReminderEnabled && !clickReminderMessage.trim())
       return setError(t("Add the reminder message, or turn the reminder off."));
@@ -446,22 +368,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     const payload = {
       name: name.trim() || `Campaign for @${username}`,
       instagramAccountId: selectedAccountId,
-      postId: triggerScope === "specific" ? postId : null,
-      postUrl: triggerScope === "specific" ? postUrl : null,
-      matchAnyPost: triggerScope === "any",
-      pendingNextReel: triggerScope === "next",
-      matchAnyWord: matchMode === "any",
-      keywords: matchMode === "any" ? [] : keywords,
-      wholeWordMatch,
-      dmTriggerEnabled,
+      ...triggerPayload(trigger),
       dmMessage,
       openingDmEnabled,
       openingDmMessage: openingDmEnabled ? openingDmMessage : null,
       openingDmButtonLabel: openingDmEnabled ? openingDmButtonLabel : null,
-      publicReplyEnabled,
-      publicReplyMessages: publicReplyEnabled
-        ? publicReplyMessages.map((m) => m.trim()).filter(Boolean)
-        : [],
       trackedDestinationUrl: trackedDestinationUrl.trim() || "",
       linkButtonLabel: linkButtonLabel.trim() || defaults.linkButton,
       secondaryDestinationUrl: secondaryDestinationUrl.trim() || "",
@@ -589,7 +500,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     router.refresh();
   }
 
-  if (loading) {
+  if (loading || flowEnabled) {
     return <div className="panel h-64 rounded" />;
   }
 
@@ -608,18 +519,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   }
 
   return (
-    <div className="space-y-6">
-      {flowEnabled && campaignId && (
-        <div className="rounded border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground">
-          {t("This campaign runs on its steps: its messages are edited in the steps canvas. The trigger (posts, keywords, public reply) is still set here.")}{" "}
-          <a href={`/campaigns/${campaignId}/flow`} className="font-medium text-accent underline">
-            {t("Open the canvas")}
-          </a>
-        </div>
-      )}
+    <div className="space-y-5">
       {importQueue && (
-        <div className="rounded border border-accent/30 bg-accent/5 px-4 py-3 text-sm">
-          <span className="font-medium text-foreground">
+        <div className="rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm">
+          <span className="font-bold text-foreground">
             {t("Importing {current} of {total}.", { current: importTotal - importQueue.length + 1, total: importTotal })}
           </span>{" "}
           <span className="text-muted">
@@ -628,262 +531,98 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         </div>
       )}
 
-      {/* Top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {mode === "edit" ? (
+      {mode === "edit" && campaignId ? (
+        <CampaignHeader
+          campaignId={campaignId}
+          name={name || t("Untitled campaign")}
+          isActive={isActive}
+          path={false}
+          tab="edit"
+          actions={
             <>
-              <span className="truncate text-sm font-semibold text-foreground">
-                {name || t("Untitled campaign")}
-              </span>
-              <span
-                className={`rounded px-2 py-0.5 text-xs font-semibold ${
-                  isActive ? "bg-success/15 text-success" : "bg-zinc-500/15 text-muted"
-                }`}
-              >
-                {isActive ? t("LIVE") : t("PAUSED")}
-              </span>
+              <button type="button" onClick={() => handleSubmit(!isActive)} disabled={saving} className={buttonClass.secondary}>
+                {isActive ? t("Stop") : t("Go Live")}
+              </button>
+              <button type="button" onClick={() => handleSubmit(isActive)} disabled={saving} className={buttonClass.primary}>
+                {saving ? t("Saving…") : t("Save changes")}
+              </button>
             </>
-          ) : (
-            <span className="text-sm text-muted">{t("New campaign")}</span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {importQueue && (
-            <button
-              type="button"
-              onClick={skipRow}
-              disabled={saving}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-foreground disabled:opacity-50"
-            >
-              {importQueue.length > 1 ? t("Skip") : t("Skip & finish")}
-            </button>
-          )}
-          {mode === "new" && (
-            <button
-              type="button"
-              onClick={() => handleSubmit(false)}
-              disabled={saving}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-foreground disabled:opacity-50"
-            >
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <h2 className="text-xl font-extrabold text-foreground">{t("New campaign")}</h2>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {importQueue && (
+              <button type="button" onClick={skipRow} disabled={saving} className={buttonClass.secondary}>
+                {importQueue.length > 1 ? t("Skip") : t("Skip & finish")}
+              </button>
+            )}
+            <button type="button" onClick={() => handleSubmit(false)} disabled={saving} className={buttonClass.secondary}>
               {t("Save as draft")}
             </button>
-          )}
-          {mode === "edit" &&
-            (isActive ? (
-              <button
-                type="button"
-                onClick={() => handleSubmit(false)}
-                disabled={saving}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-foreground disabled:opacity-50"
-              >
-                {t("Stop")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleSubmit(true)}
-                disabled={saving}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-foreground disabled:opacity-50"
-              >
-                {t("Go Live")}
-              </button>
-            ))}
-          <button
-            type="button"
-            onClick={() => handleSubmit(mode === "new" ? true : isActive)}
-            disabled={saving}
-            className="rounded-lg bg-accent px-5 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
-          >
-            {saving ? t("Saving…") : mode === "new" ? t("Go Live") : t("Save changes")}
-          </button>
+            <button type="button" onClick={() => handleSubmit(true)} disabled={saving} className={buttonClass.primary}>
+              {saving ? t("Saving…") : t("Go Live")}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-error/20 bg-error/10 p-3 text-sm font-semibold text-error">
+          {error}
+        </div>
+      )}
 
       {/* min-w-0 on the cells: a grid item defaults to min-width:auto, so a
           long string widens the whole page instead of wrapping. */}
-      <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:gap-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:gap-10">
       {/* Left: controls */}
-      <div className="space-y-8 min-w-0">
-        {error && (
-          <div className="rounded border border-error/20 bg-error/10 p-3 text-sm text-error">
-            {error}
-          </div>
-        )}
-
-        <div className="space-y-3">
-          <label className="text-sm font-semibold text-foreground">
+      <div className="min-w-0 space-y-4">
+        <div className="panel space-y-3 border p-4 sm:p-5">
+          <label className="block text-sm font-bold text-foreground">
             {t("Campaign name")}{" "}
             <span className="font-normal text-muted">{t("(optional)")}</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("e.g. YC referral")}
+              className="mt-1.5 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm font-normal text-foreground placeholder:text-zinc-500 focus:border-accent focus:outline-none"
+              maxLength={100}
+            />
           </label>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("e.g. YC referral")}
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
-            maxLength={100}
-          />
           {accounts.length > 1 && (
-            <div className="pt-2">
-              <AccountSelect
-                accounts={accounts}
-                value={selectedAccountId}
-                onChange={(id) => {
-                  setSelectedAccountId(id);
-                  setPostId(null);
-                  setPostUrl(null);
-                  setPostThumb(null);
-                }}
-                includeAll={false}
-                label={t("Instagram account")}
-              />
-            </div>
+            <AccountSelect
+              accounts={accounts}
+              value={selectedAccountId}
+              onChange={(id) => {
+                setSelectedAccountId(id);
+                changeTrigger({ postId: null, postUrl: null });
+                setPostThumb(null);
+              }}
+              includeAll={false}
+              label={t("Instagram account")}
+            />
           )}
         </div>
 
-        <Section title={t("When someone comments on")}>
-          <Radio
-            checked={triggerScope === "specific"}
-            onSelect={() => setTriggerScope("specific")}
-          >
-            {t("a specific post or reel")}
-          </Radio>
-          {triggerScope === "specific" && (
-            <div className="rounded-lg border border-border p-2">
-              <PostPicker
-                selectedPostId={postId}
-                instagramAccountId={selectedAccountId}
-                usedPostIds={usedPosts}
-                onSelect={handlePostSelect}
-              />
-            </div>
-          )}
-          <Radio
-            checked={triggerScope === "any"}
-            onSelect={() => setTriggerScope("any")}
-          >
-            {t("any post or reel")}
-          </Radio>
-          <Radio
-            checked={triggerScope === "next"}
-            onSelect={() => setTriggerScope("next")}
-          >
-            {t("next post or reel")}
-          </Radio>
-        </Section>
+        <StepCard number={1} title={t("Someone comments")}>
+          <TriggerWhenFields
+            value={trigger}
+            onChange={changeTrigger}
+            accountId={selectedAccountId}
+            usedPosts={usedPosts}
+            onSelectPost={handlePostSelect}
+          />
+        </StepCard>
 
-        <Section title={t("And this comment has")}>
-          <Radio
-            checked={matchMode === "specific"}
-            onSelect={() => setMatchMode("specific")}
-          >
-            {t("a specific word or words")}
-          </Radio>
-          {matchMode === "specific" && (
-            <div className="space-y-1">
-              <input
-                value={keywordText}
-                onChange={(e) => setKeywordText(e.target.value)}
-                placeholder={t("Enter a word or multiple")}
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
-              />
-              <p className="text-xs text-muted">{t("Use commas to separate words")}</p>
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
-                <span className="text-sm text-foreground">{t("Match part of a word")}</span>
-                <Toggle
-                  on={!wholeWordMatch}
-                  onToggle={() => setWholeWordMatch(!wholeWordMatch)}
-                />
-              </div>
-              {!wholeWordMatch && (
-                <p className="text-xs text-muted">
-                  {t("Also fires when a keyword is part of a longer word, e.g. “link” in “links”.")}
-                </p>
-              )}
-            </div>
-          )}
-          <Radio
-            checked={matchMode === "any"}
-            onSelect={() => setMatchMode("any")}
-          >
-            {t("any word")}
-          </Radio>
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
-            <span className="text-sm text-foreground">
-              {t("also reply when someone DMs")}{" "}
-              {matchMode === "any" ? t("anything") : t("these words")}
-            </span>
-            <Toggle
-              on={dmTriggerEnabled}
-              onToggle={() => setDmTriggerEnabled(!dmTriggerEnabled)}
-            />
-          </div>
-          {dmTriggerEnabled && (
-            <p className="text-xs text-muted">
-              {matchMode === "any"
-                ? t("Every DM to this account gets the reply below — use with care.")
-                : t("A DM containing any of these words gets the same reply, no comment needed.")}
-            </p>
-          )}
-          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
-            <span className="text-sm text-foreground">
-              {t("reply to their comments under the post")}
-            </span>
-            <Toggle
-              on={publicReplyEnabled}
-              onToggle={() => setPublicReplyEnabled(!publicReplyEnabled)}
-            />
-          </div>
-          {publicReplyEnabled && (
-            <div className="space-y-2">
-              {publicReplyMessages.map((msg, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input
-                    value={msg}
-                    onChange={(e) =>
-                      setPublicReplyMessages((prev) =>
-                        prev.map((m, idx) => (idx === i ? e.target.value : m))
-                      )
-                    }
-                    placeholder={t("Sent you a DM! 📩")}
-                    maxLength={1000}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
-                  />
-                  {publicReplyMessages.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPublicReplyMessages((prev) =>
-                          prev.filter((_, idx) => idx !== i)
-                        )
-                      }
-                      className="shrink-0 px-2 text-muted hover:text-error"
-                      aria-label={t("Remove reply")}
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              ))}
-              {publicReplyMessages.length < 10 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPublicReplyMessages((prev) => [...prev, ""])
-                  }
-                  className="text-xs font-medium text-accent hover:underline"
-                >
-                  {t("+ Add another reply")}
-                </button>
-              )}
-              <p className="text-xs text-muted">
-                {t("One is picked at random each time, so replies don't look identical.")}
-              </p>
-            </div>
-          )}
-        </Section>
+        <StepCard number={2} title={t("I reply under the post")}>
+          <PublicReplyFields value={trigger} onChange={changeTrigger} />
+        </StepCard>
 
-        <Section title={t("They will get")}>
+        <StepCard number={3} title={t("I send in private")}>
+        <div>
+          <h3 className="mb-2 text-sm font-bold text-foreground">{t("They will get")}</h3>
           <div className="rounded-lg border border-border p-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-foreground">{t("an opening DM")}</span>
@@ -1016,9 +755,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </div>
             )}
           </div>
-        </Section>
+        </div>
 
-        <Section title={t("And then, they will get")}>
+        <div>
+          <h3 className="mb-2 text-sm font-bold text-foreground">{t("And then, they will get")}</h3>
           <div className="rounded-lg border border-border p-3 space-y-2">
             <span className="text-sm text-foreground">{t("a DM with a link")}</span>
             <textarea
@@ -1176,13 +916,30 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </div>
             )}
           </div>
-        </Section>
+        </div>
+        </StepCard>
+
+        {mode === "edit" && campaignId && (
+          <div className="panel flex flex-wrap items-center justify-between gap-3 border border-dashed p-4 sm:p-5">
+            <div className="min-w-0 flex-1 basis-60">
+              <p className="text-sm font-extrabold text-foreground">{t("Need more steps, waits or choices?")}</p>
+              <p className="mt-0.5 text-sm text-muted">
+                {hasDraftFlow
+                  ? t("Your saved steps are waiting. Save this form first: unsaved changes are lost.")
+                  : t("Turn this campaign into steps. Nothing changes until you switch them on. Save this form first: unsaved changes are lost.")}
+              </p>
+            </div>
+            <a href={`/campaigns/${campaignId}/flow`} className={buttonClass.secondary}>
+              {hasDraftFlow ? t("Resume my steps") : t("Turn into steps")}
+            </a>
+          </div>
+        )}
       </div>
 
       {/* Right: preview */}
       <div>
-        <p className="mb-4 text-sm text-muted">{t("Preview")}</p>
-        <div className="flex min-w-0 justify-center lg:sticky lg:top-6 lg:block">
+        <div className="flex min-w-0 flex-col items-center gap-3 lg:sticky lg:top-0 lg:[@media(max-height:1000px)]:[zoom:0.84]">
+          <p className="self-start text-sm font-bold text-foreground">{t("Phone preview")}</p>
           <CampaignPreview
             tab={previewTab}
             onTabChange={setPreviewTab}

@@ -2,7 +2,6 @@
 
 import "@xyflow/react/dist/style.css";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -35,7 +34,18 @@ import { FlowStatsContext, nodeTypes, stepLabel, TriggerSummaryContext, type Ste
 import type { FlowStepStats } from "@/lib/flows/stats";
 import type { MessageDefaults } from "@/lib/message-defaults";
 import FlowInspector from "./flow-inspector";
-import FlowPreview from "./flow-preview";
+import FlowPreview, { StepPreview } from "./flow-preview";
+import TriggerPanel from "./trigger-panel";
+import type { AccountOption } from "@/components/account-select";
+import CampaignHeader, { buttonClass } from "@/components/campaign/campaign-header";
+import {
+  parseKeywords,
+  triggerFromCampaign,
+  triggerPayload,
+  triggerProblem,
+  type TriggerSource,
+  type TriggerValue,
+} from "@/components/campaign/trigger";
 
 type CampaignInfo = {
   id: string;
@@ -61,12 +71,23 @@ type Loaded = {
   campaign: CampaignInfo;
 };
 
+/** The stored campaign, as the campaigns API returns it. */
+type CampaignRecord = TriggerSource & {
+  id: string;
+  name: string;
+  isActive: boolean;
+  instagramAccountId: string;
+};
+
+type Settings = { record: CampaignRecord; others: CampaignRecord[]; accounts: AccountOption[] };
+
 type Dims = Record<string, { width: number; height: number }>;
 type AddMenu = { x: number; y: number; flowPos: { x: number; y: number }; from?: { source: string; handle: string } };
 
-const EDGE_STYLE = { stroke: "#94a3b8", strokeWidth: 2 };
+const EDGE_STYLE = { stroke: "#9b94b4", strokeWidth: 2 };
+const ACCENT = "#5b3fa8";
 
-function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) => void }) {
+function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings; onSaved: (savedAt: string) => void }) {
   const { t } = useI18n();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const nodesInitialized = useNodesInitialized();
@@ -102,10 +123,35 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
   const [stats, setStats] = useState<Record<string, FlowStepStats> | null>(null);
 
   const { campaign } = data;
+  const { record, others, accounts } = settings;
+  const [name, setName] = useState(record.name);
+  const [accountId, setAccountId] = useState(record.instagramAccountId);
+  const [isActive, setIsActive] = useState(record.isActive);
+  const [triggerValue, setTriggerValue] = useState<TriggerValue>(() => triggerFromCampaign(record));
+  const [triggerDirty, setTriggerDirty] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"step" | "sim">("step");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [toggling, setToggling] = useState(false);
+  const username = accounts.find((a) => a.id === accountId)?.username ?? campaign.username ?? "yourbrand";
+
+  const usedPosts = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const a of others) {
+      if (a.postId && a.instagramAccountId === accountId && a.id !== record.id) map[a.postId] = a.name;
+    }
+    return map;
+  }, [others, accountId, record.id]);
+
+  function changeTrigger(patch: Partial<TriggerValue>) {
+    setTriggerValue((v) => ({ ...v, ...patch }));
+    setTriggerDirty(true);
+    setMessage(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/instagram/profile?${new URLSearchParams({ instagramAccountId: campaign.instagramAccountId })}`)
+    fetch(`/api/instagram/profile?${new URLSearchParams({ instagramAccountId: accountId })}`)
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled) setAvatarUrl(d.success ? d.data.profilePictureUrl ?? null : null);
@@ -114,7 +160,7 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
     return () => {
       cancelled = true;
     };
-  }, [campaign.instagramAccountId]);
+  }, [accountId]);
 
   // Per-card numbers. Shown once the campaign has run on its steps (or ever
   // did); a canvas that never ran would only show zeros.
@@ -135,11 +181,11 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !triggerDirty) return;
     const handler = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  }, [dirty, triggerDirty]);
 
   const update = useCallback((fn: (f: Flow) => Flow) => {
     setFlow((f) => fn(f));
@@ -208,8 +254,8 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
               target: o.target as string,
               targetHandle: "in",
               selected: id === selectedEdge,
-              style: id === selectedEdge ? { ...EDGE_STYLE, stroke: "#f97316" } : EDGE_STYLE,
-              markerEnd: { type: MarkerType.ArrowClosed, color: id === selectedEdge ? "#f97316" : "#94a3b8" },
+              style: id === selectedEdge ? { ...EDGE_STYLE, stroke: ACCENT } : EDGE_STYLE,
+              markerEnd: { type: MarkerType.ArrowClosed, color: id === selectedEdge ? ACCENT : "#9b94b4" },
             };
           })
       ),
@@ -309,35 +355,92 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
     setMenu({ x: rect.left, y: rect.bottom + 6, flowPos: center });
   }
 
+  /** One button for the whole screen: the trigger settings, then the path. */
   async function save() {
-    const problems = validateFlow(flow);
-    if (problems.length) {
-      setMessage({ tone: "error", text: t(problems[0] as StaticMessageKey) });
-      return;
+    const pathNeedsSave = dirty || derived;
+    if (triggerDirty) {
+      const problem = triggerProblem(triggerValue);
+      if (problem) {
+        setMessage({ tone: "error", text: t(problem) });
+        return;
+      }
+    }
+    if (pathNeedsSave) {
+      const problems = validateFlow(flow);
+      if (problems.length) {
+        setMessage({ tone: "error", text: t(problems[0] as StaticMessageKey) });
+        return;
+      }
     }
     setSaving(true);
     setMessage(null);
+    let triggerSaved = false;
     try {
-      const res = await fetch(`/api/automations/flow?id=${campaign.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flow }),
-      });
-      const body = await res.json();
-      if (!body.success) throw new Error(body.error || "Save failed");
-      setDirty(false);
-      setDerived(false);
+      if (triggerDirty) {
+        const res = await fetch(`/api/automations?id=${campaign.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim() || `Campaign for @${username}`,
+            instagramAccountId: accountId,
+            ...triggerPayload(triggerValue),
+          }),
+        });
+        const body = await res.json();
+        if (!body.success) {
+          const fields = body.details?.fieldErrors as Record<string, string[]> | undefined;
+          const first = fields && Object.keys(fields)[0];
+          throw new Error(first ? `${first}: ${fields[first][0]}` : body.error || t("Failed to save campaign"));
+        }
+        setTriggerDirty(false);
+        triggerSaved = true;
+      }
+      if (pathNeedsSave) {
+        const res = await fetch(`/api/automations/flow?id=${campaign.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ flow }),
+        });
+        const body = await res.json();
+        if (!body.success) throw new Error(body.error || t("Save failed"));
+        setDirty(false);
+        setDerived(false);
+        onSaved(new Date().toISOString());
+      }
       setMessage({ tone: "ok", text: t("Saved.") });
-      onSaved(new Date().toISOString());
     } catch (err) {
-      setMessage({ tone: "error", text: err instanceof Error ? err.message : t("Save failed") });
+      const text = err instanceof Error ? err.message : t("Save failed");
+      setMessage({ tone: "error", text: triggerSaved ? t("The trigger is saved, but the steps are not: {error}", { error: text }) : text });
     } finally {
       setSaving(false);
     }
   }
 
+  async function toggleActive() {
+    setToggling(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/automations?id=${campaign.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !isActive }),
+      });
+      const body = await res.json();
+      if (!body.success) throw new Error(body.error || t("Save failed"));
+      setIsActive(!isActive);
+    } catch (err) {
+      setMessage({ tone: "error", text: err instanceof Error ? err.message : t("Save failed") });
+    } finally {
+      setToggling(false);
+    }
+  }
+
   async function toggleEngine() {
     const next = !enabled;
+    if (!next && triggerDirty) {
+      setMessage({ tone: "error", text: t("Save your changes before switching.") });
+      return;
+    }
     if (next && (dirty || derived)) {
       setMessage({ tone: "error", text: t("Save the canvas before switching it on.") });
       return;
@@ -378,110 +481,132 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
   const firstStep = flow.steps.find((s) => s.id === flow.steps.find((x) => x.type === "trigger")?.next);
   const stallsAfterComment =
     firstStep?.type === "message" && !firstStep.buttons.some((b) => b.kind === "step") && Boolean(firstStep.next);
+  const keywords = triggerValue.matchMode === "any" ? [] : parseKeywords(triggerValue.keywordText);
   const trigger: TriggerSummary = {
-    keywords: campaign.keywords,
-    matchAnyWord: campaign.matchAnyWord,
-    scope: campaign.matchAnyPost ? "any" : campaign.pendingNextReel ? "next" : "specific",
-    dmTriggerEnabled: campaign.dmTriggerEnabled,
-    publicReplyEnabled: campaign.publicReplyEnabled,
+    keywords,
+    matchAnyWord: triggerValue.matchMode === "any",
+    scope: triggerValue.triggerScope,
+    dmTriggerEnabled: triggerValue.dmTriggerEnabled,
+    publicReplyEnabled: triggerValue.publicReplyEnabled,
   };
   // Restart the simulation whenever what it plays changes (not on drag).
   const previewKey = JSON.stringify(flow.steps.map((s) => ({ ...s, position: null })));
+  const shownPreview = selected ? previewMode : "sim";
+  const keywordSample = triggerValue.matchMode === "any" ? t("any word") : keywords[0] ?? "…";
+  const nothingToSave = !dirty && !derived && !triggerDirty;
+
+  function toggleWide() {
+    const next = !wide;
+    setWide(next);
+    // Wait for the canvas to take its new width before framing it.
+    if (next) window.setTimeout(() => fitView({ padding: 0.08, maxZoom: 1 }), 80);
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <Link href={`/campaigns/${campaign.id}`} className="text-xs text-muted hover:text-foreground">
-            ← {t("Back to the campaign")}
-          </Link>
-          <h1 className="truncate text-lg font-semibold text-foreground">
-            {campaign.name} <span className="font-normal text-muted">· {t("Steps")}</span>
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {message && (
-            <span className={`text-sm ${message.tone === "error" ? "text-error" : "text-success"}`}>{message.text}</span>
-          )}
-          {!derived && (
-            <button onClick={resetFromForm} className="whitespace-nowrap rounded-lg border border-border px-2.5 py-2 text-xs text-muted hover:text-foreground sm:px-3 sm:text-sm">
-              {t("Redraw from settings")}
+      <CampaignHeader
+        campaignId={campaign.id}
+        name={name || t("Untitled campaign")}
+        isActive={isActive}
+        path={enabled}
+        tab={enabled ? "edit" : null}
+        hint={
+          !enabled
+            ? undefined
+            : isActive
+              ? t("What you see here is what gets sent. Saved changes apply right away.")
+              : t("Paused. Once live, it sends what you see here.")
+        }
+        actions={
+          <>
+            {message && (
+              <span role="status" className={`text-sm font-semibold ${message.tone === "error" ? "text-error" : "text-success"}`}>
+                {message.text}
+              </span>
+            )}
+            {!message && !nothingToSave && !derived && <span className="text-xs font-semibold text-warning">{t("Unsaved changes")}</span>}
+            <button onClick={toggleActive} disabled={toggling} className={buttonClass.secondary}>
+              {isActive ? t("Pause") : t("Go Live")}
             </button>
-          )}
-          <button
-            onClick={toggleEngine}
-            disabled={switching}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 py-2 text-xs disabled:opacity-50 sm:px-3 sm:text-sm ${
-              enabled ? "border-success/40 bg-success/10 text-success" : "border-border text-muted hover:text-foreground"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${enabled ? "bg-success" : "bg-zinc-300"}`} />
-            {enabled ? t("Steps on") : t("Steps off")}
-          </button>
-          <button
-            onClick={save}
-            disabled={saving || (!dirty && !derived)}
-            className="whitespace-nowrap rounded-lg bg-accent px-3 py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50 sm:px-4 sm:text-sm"
-          >
-            {saving ? t("Saving…") : t("Save")}
-          </button>
-        </div>
-      </div>
+            {!enabled && (
+              <button onClick={toggleEngine} disabled={switching} className={buttonClass.secondary}>
+                {t("Switch the steps on")}
+              </button>
+            )}
+            {(enabled || !derived) && (
+              <div className="relative">
+                <button onClick={() => setMenuOpen((o) => !o)} aria-label={t("More actions")} aria-expanded={menuOpen} className={buttonClass.secondary}>
+                  ⋯
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
+                    <div className="absolute right-0 z-30 mt-1 w-80 max-w-[85vw] rounded-xl border border-border bg-background p-1.5 shadow-xl">
+                      {enabled && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            void toggleEngine();
+                          }}
+                          disabled={switching}
+                          className="block w-full rounded-lg px-3 py-2 text-left hover:bg-surface-hover"
+                        >
+                          <span className="block text-sm font-bold text-foreground">{t("Go back to the simple form")}</span>
+                          <span className="block text-xs text-muted">{t("Your steps are kept, but no longer sent.")}</span>
+                        </button>
+                      )}
+                      {!derived && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            resetFromForm();
+                          }}
+                          className="block w-full rounded-lg px-3 py-2 text-left hover:bg-surface-hover"
+                        >
+                          <span className="block text-sm font-bold text-error">{t("Replace my steps with the old form")}</span>
+                          <span className="block text-xs text-muted">{t("Redraws the canvas. Nothing is replaced until you save.")}</span>
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            <button onClick={save} disabled={saving || nothingToSave} className={buttonClass.primary}>
+              {saving ? t("Saving…") : t("Save")}
+            </button>
+          </>
+        }
+      />
 
-      {enabled ? (
-        <div className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success">
-          {t("Live: this campaign sends what the canvas shows. Saved changes apply right away.")}
-        </div>
-      ) : (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      {!enabled && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {derived
             ? t("Drawn from this campaign's current settings. Nothing is saved until you click Save.")
-            : t("Draft: the campaign keeps sending exactly as before until the step engine is switched on.")}
+            : t("Draft: the campaign keeps sending exactly as before until the step engine is switched on.")}{" "}
+          <a href={`/campaigns/${campaign.id}/edit`} className="font-bold underline">
+            {t("Back to the form")}
+          </a>
         </div>
       )}
       {stallsAfterComment && (
-        <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
           {t("After a comment, Instagram allows a single message until the person taps or replies. Add a button to the first message so the next steps can follow.")}
         </div>
       )}
 
       <div className="flex flex-col gap-4 lg:flex-row">
-        <div className="relative h-[62vh] min-h-[460px] w-full lg:min-w-0 lg:flex-1 overflow-hidden rounded-xl border border-border bg-slate-50 lg:h-[calc(100vh-14rem)]">
-          <FlowStatsContext.Provider value={stats}>
-          <TriggerSummaryContext.Provider value={trigger}>
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              onConnectEnd={onConnectEnd}
-              onPaneClick={() => {
-                setMenu(null);
-                setSelectedId(null);
-                setSelectedEdge(null);
-              }}
-              minZoom={0.2}
-              maxZoom={1.5}
-              deleteKeyCode={["Backspace", "Delete"]}
-            >
-              <Background gap={20} color="#cbd5e1" />
-              <Controls showInteractive={false} position="bottom-left" />
-              <MiniMap pannable zoomable position="bottom-right" className="!hidden md:!block" />
-            </ReactFlow>
-          </TriggerSummaryContext.Provider>
-          </FlowStatsContext.Provider>
-
-          <button
-            onClick={openAddMenuFromToolbar}
-            className="absolute right-3 top-3 z-10 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white shadow hover:bg-zinc-800"
+        <div className="relative flex h-[62vh] min-h-[520px] w-full overflow-hidden rounded-2xl border border-border bg-background lg:min-w-0 lg:flex-1 lg:h-[calc(100dvh-15rem)]">
+          <div
+            className={
+              wide
+                ? "hidden"
+                : selected
+                  ? "absolute inset-y-0 left-0 z-20 w-[320px] max-w-[88%] border-r border-border bg-background shadow-xl lg:static lg:w-[300px] lg:shrink-0 lg:shadow-none"
+                  : "hidden w-[300px] shrink-0 border-r border-border bg-background lg:block"
+            }
           >
-            + {t("Add a step")}
-          </button>
-
-          {selected && (
-            <div className="absolute inset-y-0 left-0 z-10 w-[320px] max-w-[85%] border-r border-border bg-white shadow-xl">
+            {selected ? (
               <FlowInspector
                 step={selected}
                 title={labels.get(selected.id) ?? ""}
@@ -489,29 +614,123 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
                 onDelete={() => deleteSteps([selected.id])}
                 onClose={() => setSelectedId(null)}
                 editTriggerHref={`/campaigns/${campaign.id}/edit`}
+                triggerContent={
+                  enabled ? (
+                    <TriggerPanel
+                      name={name}
+                      onName={(v) => {
+                        setName(v);
+                        setTriggerDirty(true);
+                        setMessage(null);
+                      }}
+                      accounts={accounts}
+                      accountId={accountId}
+                      onAccount={(id) => {
+                        setAccountId(id);
+                        changeTrigger({ postId: null, postUrl: null });
+                      }}
+                      value={triggerValue}
+                      onChange={changeTrigger}
+                      usedPosts={usedPosts}
+                    />
+                  ) : undefined
+                }
               />
-            </div>
-          )}
+            ) : (
+              <div className="p-5 text-sm text-muted">
+                <p className="text-base font-extrabold text-foreground">{t("Click a card to edit it")}</p>
+                <p className="mt-2">{t("Its settings open here, and the phone shows what the person receives.")}</p>
+              </div>
+            )}
+          </div>
 
-          {selectedEdge && (
-            <button
-              onClick={() => onEdgesChange([{ type: "remove", id: selectedEdge }])}
-              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-white px-3 py-1.5 text-sm text-error shadow"
-            >
-              {t("Remove this arrow")}
-            </button>
-          )}
+          <div className="relative min-w-0 flex-1 bg-surface">
+            <FlowStatsContext.Provider value={stats}>
+            <TriggerSummaryContext.Provider value={trigger}>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                onConnectEnd={onConnectEnd}
+                onNodeClick={() => {
+                  setWide(false);
+                  setPreviewMode("step");
+                }}
+                onPaneClick={() => {
+                  setMenu(null);
+                  setSelectedId(null);
+                  setSelectedEdge(null);
+                }}
+                minZoom={0.2}
+                maxZoom={1.5}
+                deleteKeyCode={["Backspace", "Delete"]}
+              >
+                <Background gap={20} color="#cfc9de" />
+                <Controls showInteractive={false} position="bottom-left" />
+                <MiniMap pannable zoomable position="bottom-right" className="!hidden xl:!block" />
+              </ReactFlow>
+            </TriggerSummaryContext.Provider>
+            </FlowStatsContext.Provider>
+
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap justify-between gap-2">
+              <button onClick={toggleWide} aria-pressed={wide} className={`${buttonClass.secondary} pointer-events-auto shadow-sm`}>
+                {wide ? t("Show the settings") : t("See all the steps")}
+              </button>
+              <button onClick={openAddMenuFromToolbar} className={`${buttonClass.secondary} pointer-events-auto shadow-sm`}>
+                + {t("Add a step")}
+              </button>
+            </div>
+
+            {selectedEdge && (
+              <button
+                onClick={() => onEdgesChange([{ type: "remove", id: selectedEdge }])}
+                className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-white px-3 py-1.5 text-sm text-error shadow"
+              >
+                {t("Remove this arrow")}
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex shrink-0 flex-col items-center gap-2 lg:w-[320px]">
-          <p className="self-start text-sm text-muted">{t("Preview")}</p>
-          <FlowPreview
-            key={previewKey}
-            flow={flow}
-            username={campaign.username ?? "yourbrand"}
-            avatarUrl={avatarUrl}
-            keyword={campaign.matchAnyWord ? t("any word") : campaign.keywords[0] ?? "…"}
-          />
+        <div className="flex shrink-0 flex-col items-center gap-2 lg:w-[300px] lg:overflow-y-auto lg:overflow-x-hidden lg:h-[calc(100dvh-15rem)] lg:min-h-[520px]">
+          <p className="self-start text-sm font-bold text-foreground">{t("Phone preview")}</p>
+          <div className="flex w-full gap-1 rounded-xl border border-border bg-background p-1">
+            {(["step", "sim"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                disabled={mode === "step" && !selected}
+                aria-pressed={shownPreview === mode}
+                onClick={() => setPreviewMode(mode)}
+                className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold disabled:opacity-40 ${
+                  shownPreview === mode ? "bg-accent text-white" : "text-muted hover:text-foreground"
+                }`}
+              >
+                {mode === "step" ? t("This step") : t("Try the steps")}
+              </button>
+            ))}
+          </div>
+          {/* Scaled down on short screens so the whole phone stays in view. */}
+          <div className="flex w-full flex-col items-center lg:[@media(max-height:1000px)]:[zoom:0.84]">
+          {shownPreview === "step" && selected && (
+            <StepPreview
+              step={selected}
+              username={username}
+              avatarUrl={avatarUrl}
+              keyword={keywordSample}
+              publicReply={
+                triggerValue.publicReplyEnabled ? triggerValue.publicReplyMessages.find((m) => m.trim()) ?? "" : ""
+              }
+            />
+          )}
+          {/* Kept mounted so switching tabs does not restart the simulation. */}
+          <div className={shownPreview === "sim" ? "" : "hidden"}>
+            <FlowPreview key={previewKey} flow={flow} username={username} avatarUrl={avatarUrl} keyword={keywordSample} />
+          </div>
+          </div>
         </div>
       </div>
 
@@ -539,16 +758,25 @@ function Editor({ data, onSaved }: { data: Loaded; onSaved: (savedAt: string) =>
 export default function FlowEditor({ campaignId }: { campaignId: string }) {
   const { t } = useI18n();
   const [data, setData] = useState<Loaded | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/automations/flow?id=${campaignId}`)
-      .then((r) => r.json())
-      .then((d) => {
+    const json = (url: string) => fetch(url, { cache: "no-store" }).then((r) => r.json());
+    Promise.all([
+      json(`/api/automations/flow?id=${campaignId}`),
+      json("/api/automations"),
+      json("/api/dashboard/stats").catch(() => null),
+    ])
+      .then(([flowPayload, list, dashboard]) => {
         if (cancelled) return;
-        if (d.success) setData(d.data);
-        else setError(d.error || "Error");
+        if (!flowPayload.success) return setError(flowPayload.error || "Error");
+        const others: CampaignRecord[] = list.success ? list.data : [];
+        const record = others.find((c) => c.id === campaignId);
+        if (!record) return setError(list.error || "Error");
+        setSettings({ record, others, accounts: dashboard?.success ? dashboard.data.instagramAccounts ?? [] : [] });
+        setData(flowPayload.data);
       })
       .catch(() => !cancelled && setError("Error"));
     return () => {
@@ -557,11 +785,11 @@ export default function FlowEditor({ campaignId }: { campaignId: string }) {
   }, [campaignId]);
 
   if (error) return <p className="text-sm text-error">{error}</p>;
-  if (!data) return <p className="text-sm text-muted">{t("Loading…")}</p>;
+  if (!data || !settings) return <p className="text-sm text-muted">{t("Loading…")}</p>;
 
   return (
     <ReactFlowProvider>
-      <Editor data={data} onSaved={(savedAt) => setData((d) => (d ? { ...d, flowSavedAt: savedAt } : d))} />
+      <Editor data={data} settings={settings} onSaved={(savedAt) => setData((d) => (d ? { ...d, flowSavedAt: savedAt } : d))} />
     </ReactFlowProvider>
   );
 }
