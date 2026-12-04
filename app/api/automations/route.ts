@@ -77,6 +77,8 @@ const createAutomationSchema = z
       .max(10)
       .optional()
       .default([]),
+    refusedDmReplyEnabled: z.boolean().optional().default(true),
+    refusedDmReplyMessage: z.string().max(1000).optional().nullable(),
     // Empty string means "no tracked link"; a URL sets one.
     trackedDestinationUrl: z
       .union([z.string().url(), z.literal("")])
@@ -155,6 +157,8 @@ const updateAutomationSchema = z.object({
   publicReplyEnabled: z.boolean().optional(),
   publicReplyMessage: z.string().max(1000).optional().nullable(),
   publicReplyMessages: z.array(z.string().max(1000)).max(10).optional(),
+  refusedDmReplyEnabled: z.boolean().optional(),
+  refusedDmReplyMessage: z.string().max(1000).optional().nullable(),
   isActive: z.boolean().optional(),
   wholeWordMatch: z.boolean().optional(),
   reportShareEnabled: z.boolean().optional(),
@@ -479,6 +483,8 @@ export async function POST(request: NextRequest) {
       publicReplyMessage: parsed.data.publicReplyEnabled
         ? publicReplyList[0] ?? parsed.data.publicReplyMessage ?? null
         : null,
+      refusedDmReplyEnabled: parsed.data.refusedDmReplyEnabled,
+      refusedDmReplyMessage: parsed.data.refusedDmReplyMessage?.trim() || null,
       isActive: parsed.data.isActive,
       wholeWordMatch: parsed.data.wholeWordMatch,
       workspaceId,
@@ -629,6 +635,10 @@ export async function PATCH(request: NextRequest) {
   if (automationData.publicReplyEnabled === false) {
     automationData.publicReplyMessages = [];
     automationData.publicReplyMessage = null;
+  }
+
+  if (typeof automationData.refusedDmReplyMessage === "string") {
+    automationData.refusedDmReplyMessage = automationData.refusedDmReplyMessage.trim() || null;
   }
 
   // One transaction, so a save never lands half applied. Updating the campaign

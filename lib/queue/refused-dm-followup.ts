@@ -11,12 +11,10 @@ import { prisma } from "@/lib/db/client";
 import { MetaApiError } from "@/lib/meta/client";
 import { sendCommentReply, type InstagramContext } from "@/lib/instagram/provider";
 import { getRedisConnection } from "@/lib/queue/client";
+import { renderRefusedDmReply } from "@/lib/campaigns/refused-dm-reply";
+import { renderMessageWithTracking } from "@/lib/tracking/message";
 
 const CLAIM_TTL_SECONDS = 30 * 24 * 60 * 60;
-
-export function refusedDmFollowUpText(keyword: string): string {
-  return `Oups, Instagram m'empêche de t'écrire en premier 🙈 Envoie-moi ${keyword} en message privé et je t'envoie tout !`;
-}
 
 function isRefusedPrivateReply(error: unknown): boolean {
   return error instanceof MetaApiError && error.code === 100 && error.subcode === 2534025;
@@ -37,6 +35,8 @@ export async function sendRefusedDmFollowUp({
     id: string;
     keywords: string[];
     publicReplyEnabled: boolean;
+    refusedDmReplyEnabled?: boolean;
+    refusedDmReplyMessage?: string | null;
     dmTriggerEnabled: boolean;
     instagramAccount: { username?: string | null };
   };
@@ -49,6 +49,7 @@ export async function sendRefusedDmFollowUp({
   publicReplyPosted: boolean;
 }): Promise<void> {
   if (!isRefusedPrivateReply(error)) return;
+  if (automation.refusedDmReplyEnabled === false) return;
   if (!automation.publicReplyEnabled || !automation.dmTriggerEnabled || !publicReplyPosted) return;
   const keyword = automation.keywords[0]?.trim().toUpperCase();
   if (!keyword) return;
@@ -79,7 +80,11 @@ export async function sendRefusedDmFollowUp({
     await sendCommentReply({
       context,
       commentId,
-      message: refusedDmFollowUpText(keyword),
+      message: renderMessageWithTracking({
+        message: renderRefusedDmReply(automation.refusedDmReplyMessage, keyword),
+        commenterName,
+        trackedLinks: [],
+      }),
       postId,
     });
   } catch (followUpError) {

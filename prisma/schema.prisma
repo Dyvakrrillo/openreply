@@ -295,6 +295,10 @@ model Automation {
   publicReplyEnabled Boolean @default(false)
   publicReplyMessage String?
   publicReplyMessages String[] @default([])
+  // Second public reply when Instagram refuses the private reply to a comment:
+  // asks the person to write first. A null message means the default wording.
+  refusedDmReplyEnabled Boolean @default(true)
+  refusedDmReplyMessage String?
   isActive       Boolean @default(true)
   wholeWordMatch Boolean @default(true)
   reportShareSlug    String? @unique

@@ -2220,6 +2220,22 @@ describe("DM Worker — second public reply after a refused private reply", () =
     );
   });
 
+  it("stays silent when the campaign turned the catch-up reply off", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([{ ...campaign, refusedDmReplyEnabled: false }]);
+
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+    expect(followUps()).toHaveLength(0);
+  });
+
+  it("uses the campaign's own wording with its keyword", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([
+      { ...campaign, refusedDmReplyMessage: "Envoie {keyword} en privé 💌" },
+    ]);
+
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+    expect(publicReplies().filter((call) => call.includes("Envoie NOEL26 en privé 💌"))).toHaveLength(1);
+  });
+
   it("works for a step flow too", async () => {
     mockPrisma.automation.findMany.mockResolvedValue([
       {

@@ -783,5 +783,13 @@
   "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "Заполните триггер и первое сообщение. Кампания создаётся приостановленной, затем вы добавляете остальные шаги.",
   "Create and open the steps": "Создать и открыть шаги",
   "First message": "Первое сообщение",
-  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Кампания создана и приостановлена. Чтобы закончить: добавьте шаги, нажмите «Save», затем «Включить шаги», затем «Запустить»."
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Кампания создана и приостановлена. Чтобы закончить: добавьте шаги, нажмите «Save», затем «Включить шаги», затем «Запустить».",
+  "catch-up reply if Instagram blocks the DM": "запасной ответ, если Instagram блокирует сообщение",
+  "Posted once under the comment, after your reply, to invite the person to write to you first.": "Публикуется один раз под комментарием после вашего ответа и предлагает человеку написать первым.",
+  "Catch-up reply message": "Текст запасного ответа",
+  "Leave empty to use the text shown. {keyword} is replaced by your first keyword.": "Оставьте пустым, чтобы использовать показанный текст. {keyword} заменяется первым ключевым словом.",
+  "Not active yet: the campaign must also reply when someone DMs these words.": "Пока не работает: кампания должна отвечать и на эти слова в личных сообщениях.",
+  "Not active: it needs a specific keyword.": "Не работает: нужно конкретное ключевое слово.",
+  "Turn on replies to DMs": "Включить ответы на сообщения",
+  "Catch-up reply if the DM is blocked": "Запасной ответ при блокировке"
 }

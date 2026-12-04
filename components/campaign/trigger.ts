@@ -19,6 +19,9 @@ export type TriggerValue = {
   dmTriggerEnabled: boolean;
   publicReplyEnabled: boolean;
   publicReplyMessages: string[];
+  refusedDmReplyEnabled: boolean;
+  /** Empty means the default wording. */
+  refusedDmReplyMessage: string;
 };
 
 export type TriggerSource = {
@@ -33,6 +36,8 @@ export type TriggerSource = {
   publicReplyEnabled: boolean;
   publicReplyMessage: string | null;
   publicReplyMessages: string[];
+  refusedDmReplyEnabled?: boolean;
+  refusedDmReplyMessage?: string | null;
 };
 
 export function parseKeywords(text: string) {
@@ -57,6 +62,8 @@ export function triggerFromCampaign(c: TriggerSource): TriggerValue {
       : c.publicReplyMessage
         ? [c.publicReplyMessage]
         : [""],
+    refusedDmReplyEnabled: c.refusedDmReplyEnabled ?? true,
+    refusedDmReplyMessage: c.refusedDmReplyMessage ?? "",
   };
 }
 
@@ -83,5 +90,7 @@ export function triggerPayload(v: TriggerValue) {
     publicReplyMessages: v.publicReplyEnabled
       ? v.publicReplyMessages.map((m) => m.trim()).filter(Boolean)
       : [],
+    refusedDmReplyEnabled: v.refusedDmReplyEnabled,
+    refusedDmReplyMessage: v.refusedDmReplyMessage.trim() || null,
   };
 }

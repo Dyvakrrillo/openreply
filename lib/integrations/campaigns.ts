@@ -28,7 +28,7 @@ export async function getCampaign(context: ServiceContext, id: string) {
       followPromptButtonLabel: true, followUpEnabled: true, followUpMessage: true,
       followUpDelayMinutes: true, clickReminderEnabled: true, clickReminderMessage: true,
       clickReminderDelayMinutes: true, publicReplyEnabled: true, publicReplyMessage: true,
-      publicReplyMessages: true,
+      publicReplyMessages: true, refusedDmReplyEnabled: true, refusedDmReplyMessage: true,
       trackedLinks: {
         where: { workspaceId: context.workspaceId }, orderBy: TRACKED_LINK_ORDER,
         select: { destinationUrl: true, label: true, position: true },

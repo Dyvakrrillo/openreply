@@ -3,7 +3,8 @@
 import PostPicker from "@/components/post-picker";
 import { useI18n } from "@/lib/i18n/provider";
 import { Radio, ToggleRow, fieldClass } from "./controls";
-import type { TriggerValue } from "./trigger";
+import { parseKeywords, type TriggerValue } from "./trigger";
+import { DEFAULT_REFUSED_DM_REPLY, renderRefusedDmReply } from "@/lib/campaigns/refused-dm-reply";
 
 type Change = (patch: Partial<TriggerValue>) => void;
 
@@ -148,7 +149,65 @@ export function PublicReplyFields({ value, onChange }: { value: TriggerValue; on
           <p className="text-xs text-muted">
             {t("One is picked at random each time, so replies don't look identical.")}
           </p>
+          <RefusedDmReplyFields value={value} onChange={onChange} />
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The second reply, for people Instagram does not let the account write to first. */
+function RefusedDmReplyFields({ value, onChange }: { value: TriggerValue; onChange: Change }) {
+  const { t } = useI18n();
+  const { refusedDmReplyEnabled: enabled, refusedDmReplyMessage: message } = value;
+  const keyword = value.matchMode === "specific" ? parseKeywords(value.keywordText)[0]?.toUpperCase() : undefined;
+  const canSend = value.dmTriggerEnabled && Boolean(keyword);
+
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <ToggleRow on={enabled} onToggle={() => onChange({ refusedDmReplyEnabled: !enabled })}>
+        {t("catch-up reply if Instagram blocks the DM")}
+      </ToggleRow>
+      {enabled && (
+        <>
+          <p className="text-xs text-muted">
+            {t("Posted once under the comment, after your reply, to invite the person to write to you first.")}
+          </p>
+          <textarea
+            value={message}
+            onChange={(e) => onChange({ refusedDmReplyMessage: e.target.value })}
+            placeholder={DEFAULT_REFUSED_DM_REPLY}
+            aria-label={t("Catch-up reply message")}
+            maxLength={900}
+            rows={4}
+            className={`${fieldClass} resize-y`}
+          />
+          <p className="text-xs text-muted">
+            {t("Leave empty to use the text shown. {keyword} is replaced by your first keyword.", { keyword: "{keyword}" })}
+          </p>
+          {canSend ? (
+            <p className="rounded-lg bg-surface-hover px-3 py-2 text-xs text-foreground">
+              {renderRefusedDmReply(message, keyword!)}
+            </p>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-dashed border-border-hover px-3 py-2.5">
+              <p className="text-xs font-semibold text-foreground">
+                {keyword
+                  ? t("Not active yet: the campaign must also reply when someone DMs these words.")
+                  : t("Not active: it needs a specific keyword.")}
+              </p>
+              {keyword && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ dmTriggerEnabled: true })}
+                  className="text-xs font-bold text-accent hover:underline"
+                >
+                  {t("Turn on replies to DMs")}
+                </button>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

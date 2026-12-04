@@ -79,6 +79,8 @@ const EMPTY_TRIGGER: TriggerValue = {
   dmTriggerEnabled: false,
   publicReplyEnabled: false,
   publicReplyMessages: [""],
+  refusedDmReplyEnabled: true,
+  refusedDmReplyMessage: "",
 };
 
 interface CampaignBuilderProps {

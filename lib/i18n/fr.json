@@ -783,5 +783,13 @@
   "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "Remplis le déclencheur et le premier message. La campagne est créée en pause, puis tu ajoutes les autres étapes.",
   "Create and open the steps": "Créer et ouvrir le parcours",
   "First message": "Premier message",
-  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Campagne créée, en pause. Pour terminer : ajoute tes étapes, clique sur « Enregistrer », puis « Activer le parcours », puis « Mettre en ligne »."
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Campagne créée, en pause. Pour terminer : ajoute tes étapes, clique sur « Enregistrer », puis « Activer le parcours », puis « Mettre en ligne ».",
+  "catch-up reply if Instagram blocks the DM": "réponse de rattrapage si Instagram bloque le message privé",
+  "Posted once under the comment, after your reply, to invite the person to write to you first.": "Publiée une seule fois sous le commentaire, après ta réponse, pour inviter la personne à t'écrire en premier.",
+  "Catch-up reply message": "Texte de la réponse de rattrapage",
+  "Leave empty to use the text shown. {keyword} is replaced by your first keyword.": "Laisse vide pour utiliser le texte affiché. {keyword} est remplacé par ton premier mot-clé.",
+  "Not active yet: the campaign must also reply when someone DMs these words.": "Pas encore active : la campagne doit aussi répondre quand on envoie ces mots en message privé.",
+  "Not active: it needs a specific keyword.": "Inactive : il faut un mot-clé précis.",
+  "Turn on replies to DMs": "Activer la réponse aux messages privés",
+  "Catch-up reply if the DM is blocked": "Rattrapage si le message privé est bloqué"
 }

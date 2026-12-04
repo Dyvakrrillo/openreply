@@ -783,5 +783,13 @@
   "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "Preencha o gatilho e a primeira mensagem. A campanha é criada pausada e depois você adiciona as outras etapas.",
   "Create and open the steps": "Criar e abrir as etapas",
   "First message": "Primeira mensagem",
-  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Campanha criada e pausada. Para terminar: adicione as etapas, clique em “Save”, depois “Ativar as etapas” e depois “Ativar”."
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "Campanha criada e pausada. Para terminar: adicione as etapas, clique em “Save”, depois “Ativar as etapas” e depois “Ativar”.",
+  "catch-up reply if Instagram blocks the DM": "resposta de recuperação se o Instagram bloquear a DM",
+  "Posted once under the comment, after your reply, to invite the person to write to you first.": "Publicada uma única vez no comentário, depois da sua resposta, para convidar a pessoa a escrever primeiro.",
+  "Catch-up reply message": "Texto da resposta de recuperação",
+  "Leave empty to use the text shown. {keyword} is replaced by your first keyword.": "Deixe vazio para usar o texto mostrado. {keyword} é substituído pela sua primeira palavra-chave.",
+  "Not active yet: the campaign must also reply when someone DMs these words.": "Ainda não ativa: a campanha também precisa responder quando enviam essas palavras por DM.",
+  "Not active: it needs a specific keyword.": "Inativa: é preciso uma palavra-chave específica.",
+  "Turn on replies to DMs": "Ativar respostas a DMs",
+  "Catch-up reply if the DM is blocked": "Recuperação se a DM for bloqueada"
 }

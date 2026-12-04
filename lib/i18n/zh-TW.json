@@ -783,5 +783,13 @@
   "Fill in the trigger and the first message. The campaign is created paused, then you add the other steps.": "填寫觸發條件和第一則訊息。行銷活動會以暫停狀態建立，之後再新增其他步驟。",
   "Create and open the steps": "建立並開啟步驟",
   "First message": "第一則訊息",
-  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "行銷活動已建立並暫停。完成方式：新增步驟，按「Save」，再按「啟用步驟」，最後按「啟用活動」。"
+  "Campaign created, paused. To finish: add your steps, click Save, then “Switch the steps on”, then “Go Live”.": "行銷活動已建立並暫停。完成方式：新增步驟，按「Save」，再按「啟用步驟」，最後按「啟用活動」。",
+  "catch-up reply if Instagram blocks the DM": "Instagram 擋下私訊時補發回覆",
+  "Posted once under the comment, after your reply, to invite the person to write to you first.": "在你的回覆之後於留言下方發布一次，邀請對方先傳訊息給你。",
+  "Catch-up reply message": "補發回覆內容",
+  "Leave empty to use the text shown. {keyword} is replaced by your first keyword.": "留空即使用顯示的文字。{keyword} 會替換成你的第一個關鍵字。",
+  "Not active yet: the campaign must also reply when someone DMs these words.": "尚未生效：活動也需要在收到含這些字詞的私訊時回覆。",
+  "Not active: it needs a specific keyword.": "未生效：需要指定關鍵字。",
+  "Turn on replies to DMs": "開啟私訊回覆",
+  "Catch-up reply if the DM is blocked": "私訊被擋時補發回覆"
 }

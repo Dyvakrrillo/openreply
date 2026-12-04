@@ -490,6 +490,9 @@ function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings;
     scope: triggerValue.triggerScope,
     dmTriggerEnabled: triggerValue.dmTriggerEnabled,
     publicReplyEnabled: triggerValue.publicReplyEnabled,
+    catchUpReply:
+      triggerValue.publicReplyEnabled && triggerValue.refusedDmReplyEnabled &&
+      triggerValue.dmTriggerEnabled && keywords.length > 0,
   };
   // Restart the simulation whenever what it plays changes (not on drag).
   const previewKey = JSON.stringify(flow.steps.map((s) => ({ ...s, position: null })));

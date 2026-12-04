@@ -18,6 +18,7 @@ export type TriggerSummary = {
   scope: "specific" | "any" | "next";
   dmTriggerEnabled: boolean;
   publicReplyEnabled: boolean;
+  catchUpReply: boolean;
 };
 
 export const TriggerSummaryContext = createContext<TriggerSummary | null>(null);
@@ -179,6 +180,7 @@ export function StepNodeView({ id, data, selected }: NodeProps<StepNode>) {
             </Bubble>
             {trigger.dmTriggerEnabled && <Bubble>{t("Or a DM with the same keywords")}</Bubble>}
             {trigger.publicReplyEnabled && <Chip icon="💬">{t("Public reply under the comment")}</Chip>}
+            {trigger.catchUpReply && <Chip icon="🛟">{t("Catch-up reply if the DM is blocked")}</Chip>}
           </>
         )}
 
