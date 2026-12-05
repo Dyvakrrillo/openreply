@@ -7,7 +7,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, queueAdd, readComments } = vi.hoisted(() => ({
+const { mockPrisma, queueAdd, readComments, readMedia } = vi.hoisted(() => ({
   mockPrisma: {
     $queryRaw: vi.fn(),
     automation: { findMany: vi.fn() },
@@ -16,6 +16,7 @@ const { mockPrisma, queueAdd, readComments } = vi.hoisted(() => ({
   },
   queueAdd: vi.fn(),
   readComments: vi.fn(),
+  readMedia: vi.fn(),
 }));
 vi.mock("@/lib/queue/client", () => ({
   getDMQueue: () => ({ add: queueAdd }),
@@ -27,6 +28,7 @@ vi.mock("@/lib/instagram/provider", async (importOriginal) => ({
     accessToken: "local-test",
   }),
   getRecentMediaComments: readComments,
+  getUserMedia: readMedia,
 }));
 
 vi.mock("@/lib/db/client", () => ({ prisma: mockPrisma }));
@@ -135,4 +137,49 @@ describe("comment polling does not recreate unsafe sends", () => {
         expect(data.commentId).toBe("new");
     },
   );
+});
+
+describe("reconcileComments — several campaigns watching every post", () => {
+  const anyPost = (id: string) => ({
+    id,
+    name: id,
+    workspaceId: "ws",
+    postId: null,
+    matchAnyPost: true,
+    matchAnyWord: false,
+    keywords: [id],
+    publicReplyEnabled: true,
+    instagramAccount: { id: "connection", instagramId: "owner", provider: "META", accessToken: "test" },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.$queryRaw.mockResolvedValue([]);
+    mockPrisma.automation.findMany.mockResolvedValue([anyPost("noel"), anyPost("crazy"), anyPost("coach")]);
+    mockPrisma.dmLog.findMany.mockResolvedValue([]);
+    mockPrisma.operationalEvent.create.mockResolvedValue({});
+    readMedia.mockResolvedValue([{ id: "post_1" }, { id: "post_2" }]);
+    readComments.mockResolvedValue([
+      { id: "c1", text: "crazy", from: { id: "reader" }, timestamp: new Date().toISOString() },
+    ]);
+  });
+
+  it("reads the feed and each post once per pass, and again on the next one", async () => {
+    await reconcileComments();
+    expect(readMedia).toHaveBeenCalledTimes(1);
+    expect(readComments).toHaveBeenCalledTimes(2);
+    // The matching campaign still gets its comment from the shared read.
+    expect(queueAdd).toHaveBeenCalledTimes(2);
+
+    await reconcileComments();
+    expect(readMedia).toHaveBeenCalledTimes(2);
+    expect(readComments).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not repeat a refused read for the other campaigns", async () => {
+    readMedia.mockRejectedValue(new Error("request limit"));
+    await reconcileComments();
+    expect(readMedia).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.operationalEvent.create).toHaveBeenCalledTimes(3);
+  });
 });

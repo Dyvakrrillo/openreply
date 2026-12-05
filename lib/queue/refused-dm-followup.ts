@@ -26,6 +26,7 @@ export async function sendRefusedDmFollowUp({
   automation,
   context,
   commentId,
+  commenterId,
   commenterName,
   postId,
   publicReplyPosted,
@@ -42,6 +43,7 @@ export async function sendRefusedDmFollowUp({
   };
   context: InstagramContext;
   commentId: string;
+  commenterId: string;
   commenterName?: string | null;
   postId: string;
   // Without a first reply on the comment there is no promise to correct, and a
@@ -59,10 +61,16 @@ export async function sendRefusedDmFollowUp({
 
   const where = { automationId_commentId: { automationId: automation.id, commentId } };
   try {
-    // Another campaign's unconfirmed send may have used up the one private
-    // reply: the person may well have received it.
+    // Nothing to catch up when this campaign already reached the person (a
+    // second comment is often refused), or when another campaign's unconfirmed
+    // send may have used up the one private reply.
     const maybeDelivered = await prisma.dmLog.findFirst({
-      where: { commentId, automationId: { not: automation.id }, dmDeliveryUnconfirmed: true },
+      where: {
+        OR: [
+          { automationId: automation.id, commenterId, status: "SENT" },
+          { commentId, automationId: { not: automation.id }, dmDeliveryUnconfirmed: true },
+        ],
+      },
       select: { id: true },
     });
     if (maybeDelivered) return;

@@ -66,6 +66,26 @@ function errMessage(error: unknown): string {
   return "Unknown error";
 }
 
+/**
+ * Instagram reads shared by every campaign of one pass. Several "any post"
+ * campaigns watch the same posts, and reading each of them once per campaign
+ * eats the app's request limit, which then blocks the messages themselves.
+ * A failed read is shared too, so a rate limit is not hit again per campaign.
+ */
+type ReadOnce = <T>(key: string, read: () => Promise<T>) => Promise<T>;
+
+function createReadOnce(): ReadOnce {
+  const reads = new Map<string, Promise<unknown>>();
+  return <T>(key: string, read: () => Promise<T>) => {
+    let pending = reads.get(key);
+    if (!pending) {
+      pending = read();
+      reads.set(key, pending);
+    }
+    return pending as Promise<T>;
+  };
+}
+
 /** One reconciliation pass across every active campaign. */
 export async function reconcileComments(): Promise<void> {
   const automations = await prisma.automation.findMany({
@@ -96,12 +116,14 @@ export async function reconcileComments(): Promise<void> {
 
   const sinceMs = Date.now() - LOOKBACK_HOURS * 60 * 60 * 1000;
   const tokenCache = new Map<string, InstagramContext | null>();
+  const readOnce = createReadOnce();
 
   for (const automation of automations) {
     const stat = await sweepCampaign({
       automation: automation,
       sinceMs: sinceMs,
       tokenCache: tokenCache,
+      readOnce: readOnce,
     }).catch(
       (error): SweepStat => ({
         campaign: automation.name,
@@ -120,6 +142,7 @@ async function sweepCampaign({
   automation,
   sinceMs,
   tokenCache,
+  readOnce,
 }: {
   automation: {
     id: string;
@@ -142,6 +165,7 @@ async function sweepCampaign({
   };
   sinceMs: number;
   tokenCache: Map<string, InstagramContext | null>;
+  readOnce: ReadOnce;
 }): Promise<SweepStat> {
   const account = automation.instagramAccount;
   const stat: SweepStat = {
@@ -178,10 +202,10 @@ async function sweepCampaign({
     mediaIds.push(...(await adMediaFor(automation.postId)));
   } else if (automation.matchAnyPost) {
     try {
-      const media = await getUserMedia({
-        context: accessToken,
-        limit: RECENT_MEDIA_LIMIT,
-      });
+      const context = accessToken;
+      const media = await readOnce(`media:${account.id}`, () =>
+        getUserMedia({ context, limit: RECENT_MEDIA_LIMIT })
+      );
       mediaIds.push(...media.map((m) => m.id));
     } catch (error) {
       stat.errors.push(`Media list: ${errMessage(error)}`);
@@ -194,11 +218,10 @@ async function sweepCampaign({
   for (const mediaId of mediaIds) {
     let comments: InstagramComment[];
     try {
-      comments = await getRecentMediaComments({
-        context: accessToken,
-        mediaId: mediaId,
-        sinceMs: sinceMs,
-      });
+      const context = accessToken;
+      comments = await readOnce(`comments:${account.id}:${mediaId}`, () =>
+        getRecentMediaComments({ context, mediaId, sinceMs })
+      );
     } catch (error) {
       stat.errors.push(`Comments ${mediaId}: ${errMessage(error)}`);
       continue;

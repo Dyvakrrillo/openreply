@@ -2236,6 +2236,15 @@ describe("DM Worker — second public reply after a refused private reply", () =
     expect(publicReplies().filter((call) => call.includes("Envoie NOEL26 en privé 💌"))).toHaveLength(1);
   });
 
+  it("stays silent for someone the campaign already reached", async () => {
+    mockPrisma.dmLog.findFirst.mockImplementation(async (args: { where?: { OR?: unknown[] } }) =>
+      args?.where?.OR ? { id: "earlier" } : null,
+    );
+
+    await expect(getProcessor()(createMockJob())).rejects.toThrow("invalid for a private reply");
+    expect(followUps()).toHaveLength(0);
+  });
+
   it("works for a step flow too", async () => {
     mockPrisma.automation.findMany.mockResolvedValue([
       {
@@ -2293,8 +2302,8 @@ describe("DM Worker — second public reply after a refused private reply", () =
 
   it("stays quiet when another campaign's message may have been delivered", async () => {
     mockPrisma.dmLog.findFirst.mockImplementation(
-      async (args: { where?: { dmDeliveryUnconfirmed?: boolean } } = {}) =>
-        args.where?.dmDeliveryUnconfirmed ? { id: "log_other" } : null
+      async (args: { where?: { OR?: { dmDeliveryUnconfirmed?: boolean }[] } } = {}) =>
+        args.where?.OR?.some((condition) => condition.dmDeliveryUnconfirmed) ? { id: "log_other" } : null
     );
     await expect(getProcessor()(createMockJob())).rejects.toThrow();
     expect(followUps()).toHaveLength(0);

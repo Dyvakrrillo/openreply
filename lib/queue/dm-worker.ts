@@ -993,6 +993,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           automation,
           context: accessToken,
           commentId,
+          commenterId,
           commenterName,
           postId: mediaId,
           publicReplyPosted,

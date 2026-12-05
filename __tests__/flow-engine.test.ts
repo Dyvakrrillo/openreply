@@ -35,6 +35,7 @@ vi.mock("@/lib/queue/email-gate", () => ({
 
 import { handleFlowPostback, handleFlowText, processFlowJob, startFlow } from "@/lib/flows/engine";
 import type { Flow } from "@/lib/flows/types";
+import { RateLimitError } from "@/lib/meta/client";
 
 const context = { provider: "META" as const, accessToken: "tok" };
 const p = { x: 0, y: 0 };
@@ -368,3 +369,60 @@ describe("flow {name}", () => {
   });
 });
 
+
+describe("flow send refused by the request limit", () => {
+  const limit = () => new RateLimitError("(#4) Application request limit reached", undefined, undefined, 4);
+  const tap = () =>
+    handleFlowPostback({
+      automation,
+      context,
+      userId: "user_1",
+      username: "marie",
+      payload: { stepId: "hello", action: "want" },
+    });
+  const statuses = () => mockPrisma.flowRun.update.mock.calls.map((c) => c[0].data?.status);
+
+  it("puts the step back on a timer instead of dropping the tap", async () => {
+    mockSend.mockRejectedValue(limit());
+    await tap();
+
+    expect(statuses()).not.toContain("FAILED");
+    expect(lastParkData()).toMatchObject({ currentStepId: "email", waiting: "timer" });
+    const [, data, options] = mockQueueAdd.mock.calls.at(-1)!;
+    expect(data).toMatchObject({ kind: "resume", stepId: "email", retry: 1, skipDelay: true });
+    expect(options.delay).toBe(5 * 60_000);
+  });
+
+  it("stops after the last retry", async () => {
+    mockSend.mockRejectedValue(limit());
+    mockPrisma.flowRun.findUnique.mockResolvedValue({
+      id: "run_1", seq: 4, igUserId: "user_1", igUsername: "marie",
+      currentStepId: "bye", waiting: "timer", invalidReplies: 0, status: "ACTIVE",
+    });
+    mockPrisma.automation.findFirst.mockResolvedValue(automation);
+    await processFlowJob({
+      instagramAccountId: "ig_biz", automationId: "auto_1", userId: "user_1",
+      runId: "run_1", kind: "resume", stepId: "bye", seq: 4, retry: 5,
+    });
+
+    expect(statuses()).toContain("FAILED");
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a refusal that is not the request limit", async () => {
+    mockSend.mockRejectedValue(new Error("outside of allowed window"));
+    await tap();
+
+    expect(statuses()).toContain("FAILED");
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("leaves a comment's private reply to the worker's own retries", async () => {
+    mockSend.mockRejectedValue(limit());
+
+    await expect(
+      startFlow({ automation, flow, context, userId: "user_1", username: "marie", comment: { commentId: "c_1" } })
+    ).rejects.toThrow("request limit");
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+});

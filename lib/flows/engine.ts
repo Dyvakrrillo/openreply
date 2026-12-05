@@ -18,6 +18,7 @@
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db/client";
+import { RateLimitError } from "@/lib/meta/client";
 import { getDMQueue, FLOW_JOB_NAME, type ProcessFlowJob } from "@/lib/queue/client";
 import {
   createInstagramContext,
@@ -82,11 +83,19 @@ type Env = {
   sentAny: boolean;
   /** Known first name for {name}; null drops the token. */
   firstName?: string | null;
+  /** The step whose message is being sent, for a retry if it is refused. */
+  sendingStepId?: string;
+  /** Retries already spent on the current send. */
+  retry?: number;
   /** Canvas link buttons' own tracked slugs, by button id (loaded once). */
   flowLinks?: Map<string, string>;
 };
 
 const MAX_STEPS_PER_ADVANCE = 30;
+
+// Instagram's request limit is counted over about an hour. A tap or a typed
+// reply keeps the conversation open for 24 hours, so there is room to wait.
+const RATE_LIMIT_RETRY_MINUTES = [5, 15, 45, 60, 60];
 
 /** The campaign's flow when it is switched on and valid, else null. */
 export function readEnabledFlow(automation: Pick<FlowAutomation, "flow" | "flowEnabled">): Flow | null {
@@ -166,6 +175,7 @@ async function send(env: Env, stepId: string, text: string, buttons: FlowSendBut
   const target = env.replyTo
     ? { commentId: env.replyTo.commentId, postId: env.replyTo.postId }
     : { userId: env.userId };
+  env.sendingStepId = stepId;
   await sendFlowMessage({
     context: env.context,
     instagramAccountId: env.automation.instagramAccount.instagramId,
@@ -176,6 +186,9 @@ async function send(env: Env, stepId: string, text: string, buttons: FlowSendBut
   // After the private reply, nothing more can go out until they act.
   env.replyTo = undefined;
   env.sentAny = true;
+  env.sendingStepId = undefined;
+  // Something got through: the next refusal starts its own series of retries.
+  env.retry = 0;
   await logEvent(env, stepId, "sent");
 }
 
@@ -411,6 +424,29 @@ async function failRun(runId: string, error: unknown) {
 }
 
 /**
+ * A send failed away from the comment's private reply. A request-limit refusal
+ * proves nothing was delivered, so the step is put back on a timer; anything
+ * else, or too many refusals, stops the run. A new tap meanwhile moves the run
+ * on and the pending retry is then ignored.
+ */
+async function retryOrFail(env: Env, error: unknown) {
+  const stepId = env.sendingStepId;
+  const retry = env.retry ?? 0;
+  const minutes = RATE_LIMIT_RETRY_MINUTES[retry];
+  if (!(error instanceof RateLimitError) || !stepId || minutes === undefined) {
+    await failRun(env.run.id, error);
+    return;
+  }
+  console.warn(`[Flow] Request limit reached, retrying in ${minutes} min:`, env.run.id);
+  try {
+    const seq = await park(env, stepId, "timer");
+    await schedule(env, { kind: "resume", stepId, seq, skipDelay: true, retry: retry + 1 }, minutes * 60_000);
+  } catch (scheduleError) {
+    await failRun(env.run.id, scheduleError);
+  }
+}
+
+/**
  * Start (or restart) the flow for someone who commented or sent a DM keyword.
  * Returns whether a message went out. Send errors are thrown so the caller's
  * delivery bookkeeping (dmLog, quotas) records them as for any campaign.
@@ -525,7 +561,7 @@ export async function handleFlowPostback({
       }
     }
   } catch (error) {
-    await failRun(run.id, error);
+    await retryOrFail(env, error);
   }
 }
 
@@ -598,7 +634,12 @@ export async function handleFlowText({
       if (!email) {
         if (run.invalidReplies >= MAX_INVALID_EMAIL_REPLIES) return false;
         await prisma.flowRun.update({ where: { id: run.id }, data: { invalidReplies: { increment: 1 } } });
-        await send(env, step.id, render(step.invalidText, env), []);
+        try {
+          await send(env, step.id, render(step.invalidText, env), []);
+        } catch (error) {
+          // Stay waiting for the address: a timer would ignore their next try.
+          if (!(error instanceof RateLimitError)) throw error;
+        }
         return true;
       }
       await logEvent(env, step.id, "reply");
@@ -631,7 +672,7 @@ export async function handleFlowText({
       return true;
     }
   } catch (error) {
-    await failRun(run.id, error);
+    await retryOrFail(env, error);
     return true;
   }
   return false;
@@ -670,6 +711,7 @@ export async function processFlowJob(job: ProcessFlowJob): Promise<void> {
     run,
     windowOpen: true,
     sentAny: false,
+    retry: job.retry,
   };
   env.firstName = await findKnownFirstName(automation.instagramAccountId, job.userId, run.igUsername);
 
@@ -688,6 +730,18 @@ export async function processFlowJob(job: ProcessFlowJob): Promise<void> {
       if (!clicked) await advance(env, step.noClickNext);
     }
   } catch (error) {
+    if (job.kind !== "noClick") {
+      await retryOrFail(env, error);
+      return;
+    }
+    // The reminder runs beside the person's current step: retry the reminder
+    // itself without moving the run, and only if none of it went out.
+    const retry = job.retry ?? 0;
+    const minutes = RATE_LIMIT_RETRY_MINUTES[retry];
+    if (error instanceof RateLimitError && !env.sentAny && minutes !== undefined) {
+      await schedule(env, { kind: "noClick", stepId: job.stepId, retry: retry + 1 }, minutes * 60_000);
+      return;
+    }
     await failRun(run.id, error);
   }
 }

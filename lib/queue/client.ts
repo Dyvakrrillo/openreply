@@ -91,6 +91,9 @@ export interface ProcessFlowJob {
   // Absent on "noClick", which runs alongside whatever came next.
   seq?: number;
   skipDelay?: boolean;
+  // How many times this step has already been put back because Instagram's
+  // request limit refused the send.
+  retry?: number;
 }
 
 // An inbound DM from a user. Campaigns with `dmTriggerEnabled` whose keywords
