@@ -60,6 +60,7 @@ import {
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import { hashRecipientId } from "@/lib/tracking/server";
 import { applyMessageDefaults, BUILT_IN_DEFAULTS } from "@/lib/message-defaults";
+import { pickReply, resolvePublicReplySource, resolveReplyLibrary } from "@/lib/reply-library";
 import { getMessageDefaults } from "@/lib/message-defaults-server";
 import {
   handleFlowPostback,
@@ -572,11 +573,13 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
     // (e.g. a non-follower whose messaging is restricted) never suppresses it.
     // Idempotent across retries via publicReplySentAt.
     const replyPool =
-      automation.publicReplyMessages.length > 0
-        ? automation.publicReplyMessages
-        : automation.publicReplyMessage
-          ? [automation.publicReplyMessage]
-          : [];
+      resolvePublicReplySource(automation.publicReplySource) === "library"
+        ? resolveReplyLibrary(automation.workspace?.replyLibrary)
+        : automation.publicReplyMessages.length > 0
+          ? automation.publicReplyMessages
+          : automation.publicReplyMessage
+            ? [automation.publicReplyMessage]
+            : [];
     let publicReplyPosted = Boolean(existingLog?.publicReplySentAt);
     if (
       automation.publicReplyEnabled &&
@@ -586,7 +589,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       await claimCommentDelivery(automation.id, commentId, "public")
     ) {
       try {
-        const chosen = replyPool[Math.floor(Math.random() * replyPool.length)];
+        const chosen = pickReply(replyPool, automation.lastPublicReply) ?? replyPool[0];
         const publicReply = renderMessageWithTracking({
           message: chosen,
           commenterName,
@@ -605,6 +608,12 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           },
           data: { publicReplySentAt: new Date(), publicReplyError: null, publicReplyDeliveryUnconfirmed: false },
         });
+        // Remember it so the next draw picks a different one. Best effort.
+        try {
+          await prisma.automation.update({ where: { id: automation.id }, data: { lastPublicReply: chosen } });
+        } catch {
+          // The reply is already posted; losing this only allows a repeat.
+        }
       } catch (error) {
         console.error(
           "[DM Worker] Public comment reply failed:",

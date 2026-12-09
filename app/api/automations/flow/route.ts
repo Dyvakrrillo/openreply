@@ -67,6 +67,7 @@ export async function GET(request: NextRequest) {
         postId: campaign.postId,
         dmTriggerEnabled: campaign.dmTriggerEnabled,
         publicReplyEnabled: campaign.publicReplyEnabled,
+        publicReplySource: campaign.publicReplySource,
         publicReplyMessages: campaign.publicReplyMessages,
       },
     },

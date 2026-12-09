@@ -791,5 +791,14 @@
   "Not active yet: the campaign must also reply when someone DMs these words.": "Пока не работает: кампания должна отвечать и на эти слова в личных сообщениях.",
   "Not active: it needs a specific keyword.": "Не работает: нужно конкретное ключевое слово.",
   "Turn on replies to DMs": "Включить ответы на сообщения",
-  "Catch-up reply if the DM is blocked": "Запасной ответ при блокировке"
+  "Catch-up reply if the DM is blocked": "Запасной ответ при блокировке",
+  "Reply library": "Библиотека ответов",
+  "Public replies for campaigns set to use the library. One is picked at random each time, never the same one twice in a row. {username} personalizes.": "Публичные ответы для кампаний, использующих библиотеку. Каждый раз выбирается случайный, никогда один и тот же дважды подряд. {username} подставляет имя.",
+  "Reset to suggestions": "Вернуть предложенные",
+  "Only owners and admins can change the reply library": "Только владельцы и администраторы могут менять библиотеку ответов",
+  "+ Add a reply": "+ Добавить ответ",
+  "From my reply library": "Из моей библиотеки",
+  "Written for this campaign": "Написаны для этой кампании",
+  "Picked at random from your reply library, never the same one twice in a row.": "Выбирается случайно из вашей библиотеки ответов, никогда один и тот же дважды подряд.",
+  "Edit the library": "Изменить библиотеку"
 }

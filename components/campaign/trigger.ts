@@ -5,6 +5,7 @@
  */
 
 import type { StaticMessageKey } from "@/lib/i18n";
+import { resolvePublicReplySource, type PublicReplySource } from "@/lib/reply-library";
 
 export type TriggerScope = "specific" | "any" | "next";
 export type MatchMode = "specific" | "any";
@@ -18,6 +19,8 @@ export type TriggerValue = {
   wholeWordMatch: boolean;
   dmTriggerEnabled: boolean;
   publicReplyEnabled: boolean;
+  /** "library" draws from the workspace's reply library. */
+  publicReplySource: PublicReplySource;
   publicReplyMessages: string[];
   refusedDmReplyEnabled: boolean;
   /** Empty means the default wording. */
@@ -35,6 +38,7 @@ export type TriggerSource = {
   dmTriggerEnabled?: boolean;
   publicReplyEnabled: boolean;
   publicReplyMessage: string | null;
+  publicReplySource?: string | null;
   publicReplyMessages: string[];
   refusedDmReplyEnabled?: boolean;
   refusedDmReplyMessage?: string | null;
@@ -57,6 +61,7 @@ export function triggerFromCampaign(c: TriggerSource): TriggerValue {
     wholeWordMatch: c.wholeWordMatch ?? true,
     dmTriggerEnabled: c.dmTriggerEnabled ?? false,
     publicReplyEnabled: c.publicReplyEnabled,
+    publicReplySource: resolvePublicReplySource(c.publicReplySource),
     publicReplyMessages: c.publicReplyMessages?.length
       ? c.publicReplyMessages
       : c.publicReplyMessage
@@ -87,6 +92,8 @@ export function triggerPayload(v: TriggerValue) {
     wholeWordMatch: v.wholeWordMatch,
     dmTriggerEnabled: v.dmTriggerEnabled,
     publicReplyEnabled: v.publicReplyEnabled,
+    publicReplySource: v.publicReplySource,
+    // Kept when the library is used, so switching back loses nothing.
     publicReplyMessages: v.publicReplyEnabled
       ? v.publicReplyMessages.map((m) => m.trim()).filter(Boolean)
       : [],

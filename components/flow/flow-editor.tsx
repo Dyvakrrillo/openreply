@@ -38,6 +38,7 @@ import FlowPreview, { StepPreview } from "./flow-preview";
 import TriggerPanel from "./trigger-panel";
 import type { AccountOption } from "@/components/account-select";
 import CampaignHeader, { buttonClass } from "@/components/campaign/campaign-header";
+import { useReplyLibrary } from "@/components/use-reply-library";
 import {
   parseKeywords,
   triggerFromCampaign,
@@ -89,6 +90,7 @@ const ACCENT = "#5b3fa8";
 
 function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings; onSaved: (savedAt: string) => void }) {
   const { t } = useI18n();
+  const replyLibrary = useReplyLibrary();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const nodesInitialized = useNodesInitialized();
   const fitted = useRef(false);
@@ -732,7 +734,11 @@ function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings;
               avatarUrl={avatarUrl}
               keyword={keywordSample}
               publicReply={
-                triggerValue.publicReplyEnabled ? triggerValue.publicReplyMessages.find((m) => m.trim()) ?? "" : ""
+                !triggerValue.publicReplyEnabled
+                  ? ""
+                  : triggerValue.publicReplySource === "library"
+                    ? replyLibrary[0] ?? ""
+                    : triggerValue.publicReplyMessages.find((m) => m.trim()) ?? ""
               }
             />
           )}

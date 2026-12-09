@@ -25,6 +25,7 @@ const {
       findMany: vi.fn(),
       findFirst: vi.fn(),
       findUnique: vi.fn(),
+      update: vi.fn(),
     },
     dmLog: {
       findUnique: vi.fn(),
@@ -1918,6 +1919,41 @@ it("retains the public reply claim if sending succeeded but its log write failed
   await process({ ...createMockJob(), id: "next-poll" });
   expect(sendCommentReply).toHaveBeenCalledTimes(1);
   expect(mockSendPrivateReply).toHaveBeenCalledTimes(1);
+});
+
+it("takes the public reply from the workspace library, never the last one posted", async () => {
+  const { sendCommentReply } = await import("@/lib/meta/client");
+  vi.mocked(sendCommentReply).mockClear();
+  vi.mocked(sendCommentReply).mockResolvedValue({ id: "public-reply" });
+  mockPrisma.automation.findMany.mockResolvedValue([{
+    ...mockAutomation,
+    publicReplyEnabled: true,
+    publicReplySource: "library",
+    publicReplyMessages: ["Own reply, not for the library"],
+    lastPublicReply: "Library A",
+    workspace: { ...(mockAutomation as { workspace?: object }).workspace, replyLibrary: ["Library A", "Library B"] },
+  }]);
+  const process = getProcessor();
+  await process(createMockJob());
+  expect(sendCommentReply).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(sendCommentReply).mock.calls[0][2]).toBe("Library B");
+  expect(mockPrisma.automation.update).toHaveBeenCalledWith(
+    expect.objectContaining({ data: { lastPublicReply: "Library B" } })
+  );
+});
+
+it("keeps using the campaign's own replies unless it is set to the library", async () => {
+  const { sendCommentReply } = await import("@/lib/meta/client");
+  vi.mocked(sendCommentReply).mockClear();
+  vi.mocked(sendCommentReply).mockResolvedValue({ id: "public-reply" });
+  mockPrisma.automation.findMany.mockResolvedValue([{
+    ...mockAutomation,
+    publicReplyEnabled: true,
+    publicReplyMessages: ["Own reply"],
+    workspace: { ...(mockAutomation as { workspace?: object }).workspace, replyLibrary: ["Library A"] },
+  }]);
+  await getProcessor()(createMockJob());
+  expect(vi.mocked(sendCommentReply).mock.calls[0][2]).toBe("Own reply");
 });
 
 it("records the post a comment was left on, the organic one for ad comments", async () => {

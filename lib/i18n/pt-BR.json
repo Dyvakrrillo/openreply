@@ -791,5 +791,14 @@
   "Not active yet: the campaign must also reply when someone DMs these words.": "Ainda não ativa: a campanha também precisa responder quando enviam essas palavras por DM.",
   "Not active: it needs a specific keyword.": "Inativa: é preciso uma palavra-chave específica.",
   "Turn on replies to DMs": "Ativar respostas a DMs",
-  "Catch-up reply if the DM is blocked": "Recuperação se a DM for bloqueada"
+  "Catch-up reply if the DM is blocked": "Recuperação se a DM for bloqueada",
+  "Reply library": "Biblioteca de respostas",
+  "Public replies for campaigns set to use the library. One is picked at random each time, never the same one twice in a row. {username} personalizes.": "Respostas públicas das campanhas que usam a biblioteca. Uma é escolhida aleatoriamente a cada vez, nunca a mesma duas vezes seguidas. {username} personaliza.",
+  "Reset to suggestions": "Voltar às sugestões",
+  "Only owners and admins can change the reply library": "Somente proprietários e administradores podem alterar a biblioteca de respostas",
+  "+ Add a reply": "+ Adicionar uma resposta",
+  "From my reply library": "Da minha biblioteca",
+  "Written for this campaign": "Escritas para esta campanha",
+  "Picked at random from your reply library, never the same one twice in a row.": "Escolhida aleatoriamente na sua biblioteca de respostas, nunca a mesma duas vezes seguidas.",
+  "Edit the library": "Editar a biblioteca"
 }

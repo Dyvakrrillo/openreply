@@ -16,6 +16,7 @@
 
 import { useI18n } from "@/lib/i18n/provider";
 import { useMessageDefaults } from "@/components/use-message-defaults";
+import { useReplyLibrary } from "@/components/use-reply-library";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import AccountSelect, { type AccountOption } from "@/components/account-select";
@@ -78,6 +79,8 @@ const EMPTY_TRIGGER: TriggerValue = {
   wholeWordMatch: true,
   dmTriggerEnabled: false,
   publicReplyEnabled: false,
+  // New campaigns draw their public reply from the workspace library.
+  publicReplySource: "library",
   publicReplyMessages: [""],
   refusedDmReplyEnabled: true,
   refusedDmReplyMessage: "",
@@ -93,6 +96,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   // Empty labels and texts mean "the workspace default" (Settings), shown as
   // placeholders and saved as that default.
   const { defaults } = useMessageDefaults();
+  const replyLibrary = useReplyLibrary();
   const router = useRouter();
 
   const [loading, setLoading] = useState(mode === "edit");
@@ -300,6 +304,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       matchMode: "specific",
       keywordText: (row.keywords ?? []).join(", "),
       publicReplyEnabled: Boolean(row.publicReply),
+      publicReplySource: "own",
       publicReplyMessages: row.publicReply ? [row.publicReply] : [""],
     }));
     setPostThumb(null);
@@ -1023,7 +1028,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
             sampleComment={keywords[0] ?? ""}
             dmTriggerEnabled={dmTriggerEnabled}
             publicReplyEnabled={publicReplyEnabled}
-            publicReplyMessage={publicReplyMessages.find((m) => m.trim()) ?? ""}
+            publicReplyMessage={
+              trigger.publicReplySource === "library"
+                ? replyLibrary[0] ?? ""
+                : publicReplyMessages.find((m) => m.trim()) ?? ""
+            }
             openingDmEnabled={!asSteps && openingDmEnabled}
             openingDmMessage={openingDmMessage}
             openingDmButtonLabel={openingDmButtonLabel}

@@ -791,5 +791,14 @@
   "Not active yet: the campaign must also reply when someone DMs these words.": "尚未生效：活動也需要在收到含這些字詞的私訊時回覆。",
   "Not active: it needs a specific keyword.": "未生效：需要指定關鍵字。",
   "Turn on replies to DMs": "開啟私訊回覆",
-  "Catch-up reply if the DM is blocked": "私訊被擋時補發回覆"
+  "Catch-up reply if the DM is blocked": "私訊被擋時補發回覆",
+  "Reply library": "回覆庫",
+  "Public replies for campaigns set to use the library. One is picked at random each time, never the same one twice in a row. {username} personalizes.": "使用回覆庫的活動所發布的公開回覆。每次隨機選擇一則，不會連續重複。{username} 可個人化。",
+  "Reset to suggestions": "還原為建議內容",
+  "Only owners and admins can change the reply library": "只有擁有者與管理員可以變更回覆庫",
+  "+ Add a reply": "+ 新增回覆",
+  "From my reply library": "來自我的回覆庫",
+  "Written for this campaign": "為此活動撰寫",
+  "Picked at random from your reply library, never the same one twice in a row.": "從你的回覆庫隨機選擇，不會連續重複。",
+  "Edit the library": "編輯回覆庫"
 }

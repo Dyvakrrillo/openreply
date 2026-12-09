@@ -105,7 +105,8 @@ export function TriggerWhenFields({
 /** The reply posted under the comment. */
 export function PublicReplyFields({ value, onChange }: { value: TriggerValue; onChange: Change }) {
   const { t } = useI18n();
-  const { publicReplyEnabled, publicReplyMessages } = value;
+  const { publicReplyEnabled, publicReplyMessages, publicReplySource } = value;
+  const fromLibrary = publicReplySource === "library";
 
   return (
     <div className="space-y-2">
@@ -114,41 +115,71 @@ export function PublicReplyFields({ value, onChange }: { value: TriggerValue; on
       </ToggleRow>
       {publicReplyEnabled && (
         <div className="space-y-2">
-          {publicReplyMessages.map((msg, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input
-                value={msg}
-                onChange={(e) =>
-                  onChange({ publicReplyMessages: publicReplyMessages.map((m, idx) => (idx === i ? e.target.value : m)) })
-                }
-                placeholder={t("Sent you a DM! 📩")}
-                maxLength={1000}
-                className={fieldClass}
-              />
-              {publicReplyMessages.length > 1 && (
+          <div className="inline-flex rounded-full bg-surface p-1 text-sm">
+            {(
+              [
+                ["library", t("From my reply library")],
+                ["own", t("Written for this campaign")],
+              ] as const
+            ).map(([source, label]) => (
+              <button
+                key={source}
+                type="button"
+                onClick={() => onChange({ publicReplySource: source })}
+                className={`rounded-full px-3 py-1 font-medium ${
+                  publicReplySource === source ? "bg-accent text-white" : "text-muted hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {fromLibrary ? (
+            <p className="text-xs text-muted">
+              {t("Picked at random from your reply library, never the same one twice in a row.")}{" "}
+              <a href="/settings" className="font-semibold text-accent hover:underline">
+                {t("Edit the library")}
+              </a>
+            </p>
+          ) : (
+            <>
+              {publicReplyMessages.map((msg, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    value={msg}
+                    onChange={(e) =>
+                      onChange({ publicReplyMessages: publicReplyMessages.map((m, idx) => (idx === i ? e.target.value : m)) })
+                    }
+                    placeholder={t("Sent you a DM! 📩")}
+                    maxLength={1000}
+                    className={fieldClass}
+                  />
+                  {publicReplyMessages.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onChange({ publicReplyMessages: publicReplyMessages.filter((_, idx) => idx !== i) })}
+                      className="shrink-0 px-2 text-muted hover:text-error"
+                      aria-label={t("Remove reply")}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+              {publicReplyMessages.length < 10 && (
                 <button
                   type="button"
-                  onClick={() => onChange({ publicReplyMessages: publicReplyMessages.filter((_, idx) => idx !== i) })}
-                  className="shrink-0 px-2 text-muted hover:text-error"
-                  aria-label={t("Remove reply")}
+                  onClick={() => onChange({ publicReplyMessages: [...publicReplyMessages, ""] })}
+                  className="w-full rounded-lg border border-dashed border-border-hover py-2 text-sm font-bold text-accent hover:border-accent"
                 >
-                  ✕
+                  {t("+ Add another reply")}
                 </button>
               )}
-            </div>
-          ))}
-          {publicReplyMessages.length < 10 && (
-            <button
-              type="button"
-              onClick={() => onChange({ publicReplyMessages: [...publicReplyMessages, ""] })}
-              className="w-full rounded-lg border border-dashed border-border-hover py-2 text-sm font-bold text-accent hover:border-accent"
-            >
-              {t("+ Add another reply")}
-            </button>
+              <p className="text-xs text-muted">
+                {t("One is picked at random each time, so replies don't look identical.")}
+              </p>
+            </>
           )}
-          <p className="text-xs text-muted">
-            {t("One is picked at random each time, so replies don't look identical.")}
-          </p>
           <RefusedDmReplyFields value={value} onChange={onChange} />
         </div>
       )}

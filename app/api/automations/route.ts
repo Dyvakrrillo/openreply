@@ -71,6 +71,7 @@ const createAutomationSchema = z
       .optional()
       .nullable(),
     publicReplyEnabled: z.boolean().optional().default(false),
+    publicReplySource: z.enum(["own", "library"]).optional().default("own"),
     publicReplyMessage: z.string().max(1000).optional().nullable(),
     publicReplyMessages: z
       .array(z.string().max(1000))
@@ -155,6 +156,7 @@ const updateAutomationSchema = z.object({
     .optional()
     .nullable(),
   publicReplyEnabled: z.boolean().optional(),
+  publicReplySource: z.enum(["own", "library"]).optional(),
   publicReplyMessage: z.string().max(1000).optional().nullable(),
   publicReplyMessages: z.array(z.string().max(1000)).max(10).optional(),
   refusedDmReplyEnabled: z.boolean().optional(),
@@ -477,6 +479,7 @@ export async function POST(request: NextRequest) {
           ? parsed.data.firstNameThanksMessage?.trim() || null
           : null,
       publicReplyEnabled: parsed.data.publicReplyEnabled,
+      publicReplySource: parsed.data.publicReplySource,
       publicReplyMessages: parsed.data.publicReplyEnabled
         ? publicReplyList
         : [],
