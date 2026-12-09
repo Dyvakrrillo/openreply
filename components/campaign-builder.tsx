@@ -17,6 +17,9 @@
 import { useI18n } from "@/lib/i18n/provider";
 import { useMessageDefaults } from "@/components/use-message-defaults";
 import { useReplyLibrary } from "@/components/use-reply-library";
+import { useCampaignTemplates } from "@/components/use-campaign-templates";
+import TemplatePicker from "@/components/campaign/template-picker";
+import { DEFAULT_TEMPLATE_SETTINGS, type CampaignTemplateItem } from "@/lib/campaign-templates";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import AccountSelect, { type AccountOption } from "@/components/account-select";
@@ -160,6 +163,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   // and the first message here; the rest is added on the steps screen.
   const [kind, setKind] = useState<"form" | "steps">("form");
 
+  // A saved template this new campaign started from (null: a blank one).
+  const { templates, loaded: templatesLoaded } = useCampaignTemplates();
+  const [template, setTemplate] = useState<CampaignTemplateItem | null>(null);
+
   const [previewTab, setPreviewTab] = useState<PreviewTab>("dm");
 
   // CSV import queue. When present, each save advances to the next row instead
@@ -291,6 +298,66 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       cancelled = true;
     };
   }, [selectedAccountId, mode, campaignId]);
+
+  // Fill everything a template carries; the post, keywords and account stay as
+  // they are. Choosing "blank" puts every one of those fields back to empty.
+  function applyTemplate(next: CampaignTemplateItem | null) {
+    if (next?.id === template?.id) return;
+    const t0 = next ? next.settings : DEFAULT_TEMPLATE_SETTINGS;
+    setTemplate(next);
+    if (next) setKind("form");
+    changeTrigger({
+      wholeWordMatch: t0.wholeWordMatch,
+      dmTriggerEnabled: t0.dmTriggerEnabled,
+      publicReplyEnabled: t0.publicReplyEnabled,
+      publicReplySource: t0.publicReplySource,
+      publicReplyMessages: t0.publicReplyMessages.length ? t0.publicReplyMessages : [""],
+      refusedDmReplyEnabled: t0.refusedDmReplyEnabled,
+      refusedDmReplyMessage: t0.refusedDmReplyMessage,
+    });
+    setOpeningDmEnabled(t0.openingDmEnabled);
+    setOpeningDmMessage(t0.openingDmMessage);
+    setOpeningDmButtonLabel(t0.openingDmButtonLabel);
+    setRequireEmail(t0.requireEmail);
+    setEmailPromptMessage(t0.emailPromptMessage);
+    setEmailInvalidMessage(t0.emailInvalidMessage);
+    setCrmWebhookUrl(t0.crmWebhookUrl);
+    setRequireFollow(t0.requireFollow);
+    setFollowPromptMessage(t0.followPromptMessage);
+    setFollowPromptButtonLabel(t0.followPromptButtonLabel);
+    setDmMessage(t0.dmMessage);
+    const [link, secondLink] = t0.links;
+    setTrackedDestinationUrl(link?.destinationUrl ?? "");
+    setLinkOpen(Boolean(link));
+    setLinkButtonLabel(t0.linkButtonLabel);
+    setSecondaryDestinationUrl(secondLink?.destinationUrl ?? "");
+    setSecondaryButtonLabel(t0.secondaryButtonLabel);
+    setSecondLinkOpen(Boolean(secondLink));
+    setAskFirstName(t0.askFirstName);
+    setFirstNamePromptMessage(t0.firstNamePromptMessage);
+    setFirstNameThanksMessage(t0.firstNameThanksMessage);
+    setFollowUpEnabled(t0.followUpEnabled);
+    setFollowUpMessage(t0.followUpMessage);
+    setFollowUpDelayMinutes(t0.followUpDelayMinutes);
+    setClickReminderEnabled(t0.clickReminderEnabled);
+    setClickReminderMessage(t0.clickReminderMessage);
+    setClickReminderDelayMinutes(t0.clickReminderDelayMinutes);
+    setError(null);
+  }
+
+  // "Create a campaign from it" (after saving a template) lands here with the
+  // template in the address: apply it once, then tidy the address.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (mode !== "new" || !templatesLoaded) return;
+    const wanted = new URLSearchParams(window.location.search).get("template");
+    if (!wanted) return;
+    const found = templates.find((x) => x.id === wanted);
+    if (found) applyTemplate(found);
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, templatesLoaded]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Prefill the editable fields from one queued import row. The reel is left
   // unset so the user picks it per row.
@@ -620,6 +687,16 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       )}
 
       {mode === "new" && !importQueue && (
+        <TemplatePicker templates={templates} loaded={templatesLoaded} selectedId={template?.id ?? null} onSelect={applyTemplate} />
+      )}
+
+      {template && (
+        <div role="status" className="rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-foreground">
+          {t("Template “{name}” applied. The messages and options are filled in: pick the post and the keywords, then check the rest.", { name: template.name })}
+        </div>
+      )}
+
+      {mode === "new" && !importQueue && !template && (
         <div className="space-y-2">
           <h3 className="text-sm font-bold text-foreground">{t("How do you want to build it?")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">

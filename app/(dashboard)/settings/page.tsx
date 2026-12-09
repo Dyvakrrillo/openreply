@@ -7,6 +7,7 @@ import type { AccountOption } from "@/components/account-select";
 import { KnownContacts } from "@/components/known-contacts";
 import MessageDefaultsSettings from "@/components/message-defaults-settings";
 import ReplyLibrarySettings from "@/components/reply-library-settings";
+import CampaignTemplatesSettings from "@/components/campaign-templates-settings";
 import { InstagramConnectNotice } from "@/components/instagram-connect-notice";
 
 interface SettingsData {
@@ -150,6 +151,7 @@ export default function SettingsPage() {
       </section>
 
       <MessageDefaultsSettings />
+      <CampaignTemplatesSettings />
       <ReplyLibrarySettings />
 
       <KnownContacts accounts={accounts} canManage={canManageMembers} />

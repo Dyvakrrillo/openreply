@@ -15,6 +15,7 @@ import AccountSelect, { type AccountOption } from "@/components/account-select";
 import { readCache, writeCache } from "@/lib/client-cache";
 import { ModePill, StatusPill, buttonClass } from "@/components/campaign/campaign-header";
 import { Toggle } from "@/components/campaign/controls";
+import SaveTemplateDialog from "@/components/campaign/save-template-dialog";
 
 interface Campaign {
   id: string;
@@ -86,6 +87,7 @@ export default function CampaignsPage() {
     postUrl: string | null;
   } | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [templateFor, setTemplateFor] = useState<{ id: string; name: string; hasLinks: boolean } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "paused">(
@@ -567,6 +569,17 @@ export default function CampaignsPage() {
                         >
                           {t("Duplicate")}
                         </button>
+                        {!path && (
+                          <button
+                            onClick={() => {
+                              setMenuOpenId(null);
+                              setTemplateFor({ id: auto.id, name: auto.name, hasLinks: auto.trackedLinks.length > 0 });
+                            }}
+                            className="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                          >
+                            {t("Save as template")}
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             setMenuOpenId(null);
@@ -586,6 +599,8 @@ export default function CampaignsPage() {
           );
         })}
       </div>
+
+      {templateFor && <SaveTemplateDialog campaign={templateFor} onClose={() => setTemplateFor(null)} />}
 
       {/* Reel lightbox */}
       {playingVideo && (
