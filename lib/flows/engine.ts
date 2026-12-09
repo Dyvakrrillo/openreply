@@ -41,6 +41,7 @@ import {
   syncCaptureToCrm,
   type EmailGateAutomation,
 } from "@/lib/queue/email-gate";
+import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import { parseFlow } from "./schema";
 import { getMessageDefaults } from "@/lib/message-defaults-server";
 import { flowClickTag } from "./links";
@@ -326,7 +327,7 @@ async function advance(env: Env, startId: string | undefined, skipDelayFor?: str
         if (step.noClickMinutes && step.noClickNext && step.buttons.some((b) => b.kind === "link")) {
           await schedule(env, { kind: "noClick", stepId: step.id }, step.noClickMinutes * 60_000);
         }
-        if (step.buttons.some((b) => b.kind === "step")) {
+        if (step.buttons.some((b) => b.kind === "step" || b.kind === "campaign")) {
           await park(env, step.id, "button");
           return;
         }
@@ -499,6 +500,48 @@ export function parseFlowPayload(payload: string) {
   return { automationId, stepId, action };
 }
 
+/**
+ * A "start another campaign" button: run the target campaign's path for this
+ * person, as if they had just triggered it. The target must be a live path
+ * campaign of the same Instagram account. Someone who already has a run on
+ * the target is not started again, which also stops A -> B -> A loops.
+ */
+async function startOtherCampaign(env: Env, campaignId: string | undefined) {
+  if (!campaignId || campaignId === env.automation.id) return;
+  const target = await prisma.automation.findFirst({
+    where: {
+      id: campaignId,
+      workspaceId: env.automation.workspaceId,
+      instagramAccountId: env.automation.instagramAccountId,
+      isActive: true,
+      flowEnabled: true,
+    },
+    include: {
+      instagramAccount: true,
+      trackedLinks: { select: { slug: true, destinationUrl: true }, orderBy: TRACKED_LINK_ORDER },
+    },
+  });
+  const flow = target ? readEnabledFlow(target) : null;
+  if (!target || !flow) return;
+  const already = await prisma.flowRun.findUnique({
+    where: { automationId_igUserId: { automationId: target.id, igUserId: env.userId } },
+    select: { id: true },
+  });
+  if (already) return;
+  try {
+    await startFlow({
+      automation: target,
+      flow,
+      context: env.context,
+      userId: env.userId,
+      username: env.username,
+      accountConnectionId: env.accountConnectionId,
+    });
+  } catch (error) {
+    console.error("[Flow] Could not start the next campaign:", error instanceof Error ? error.message : error);
+  }
+}
+
 /** A button tap on a flow message. The conversation is open after a tap. */
 export async function handleFlowPostback({
   automation,
@@ -526,8 +569,13 @@ export async function handleFlowPostback({
   try {
     if (step.type === "message") {
       const button = step.buttons.find((b) => b.id === payload.action);
-      if (!button || button.kind !== "step") return;
+      if (!button || button.kind === "link") return;
       await logEvent(env, step.id, "button", button.id);
+      if (button.kind === "campaign") {
+        await park(env, null, null);
+        await startOtherCampaign(env, button.campaignId);
+        return;
+      }
       await advance(env, button.next);
       return;
     }

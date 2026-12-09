@@ -39,6 +39,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
   }
 
+  // Live path campaigns of the same account a button can start.
+  const otherCampaigns = await prisma.automation.findMany({
+    where: {
+      workspaceId: context.workspaceId,
+      instagramAccountId: campaign.instagramAccountId,
+      flowEnabled: true,
+      id: { not: campaign.id },
+    },
+    select: { id: true, name: true, isActive: true },
+    orderBy: { createdAt: "desc" },
+  });
+
   const saved = campaign.flow ? parseFlow(campaign.flow) : null;
   // Always sent so the canvas can redraw from the form at any time.
   const messageDefaults = await getMessageDefaults(context.workspaceId);
@@ -51,6 +63,7 @@ export async function GET(request: NextRequest) {
       flow,
       formFlow,
       messageDefaults,
+      otherCampaigns,
       derived: !saved,
       flowEnabled: campaign.flowEnabled,
       flowSavedAt: campaign.flowSavedAt,

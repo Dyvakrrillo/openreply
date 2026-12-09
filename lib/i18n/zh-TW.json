@@ -836,5 +836,12 @@
   "Public reply": "公開回覆",
   "Follow-up": "後續訊息",
   "Click reminder": "點擊提醒",
-  "Link kept": "保留連結"
+  "Link kept": "保留連結",
+  "Starts another campaign": "啟動另一個活動",
+  "Choose a campaign…": "選擇活動…",
+  "paused": "已暫停",
+  "No other path campaign on this account yet. Switch a campaign's steps on to pick it here.": "此帳號尚無其他步驟活動。請先啟用某個活動的步驟，才能在此選擇。",
+  "Starts that campaign's steps for the person who taps. It must be live, and runs once per person.": "為點擊的人啟動該活動的步驟。活動必須上線，且每人只會啟動一次。",
+  "This campaign is paused: the button will do nothing.": "此活動已暫停：按鈕不會有任何作用。",
+  "🚀 Starts another campaign": "🚀 啟動另一個活動"
 }

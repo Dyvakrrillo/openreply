@@ -63,6 +63,7 @@ function Toggle({ on, onToggle, children }: { on: boolean; onToggle: () => void;
 
 export default function FlowInspector({
   step,
+  campaigns = [],
   title,
   onChange,
   onDelete,
@@ -71,6 +72,8 @@ export default function FlowInspector({
   triggerContent,
 }: {
   step: FlowStep;
+  /** Other live path campaigns of the account, for "starts a campaign" buttons. */
+  campaigns?: { id: string; name: string; isActive: boolean }[];
   title: string;
   onChange: (step: FlowStep) => void;
   onDelete: () => void;
@@ -154,13 +157,16 @@ export default function FlowInspector({
                         const next: FlowButton =
                           kind === "link"
                             ? { id: b.id, kind: "link", label: b.label, url: "" }
-                            : { id: b.id, kind: "step", label: b.label };
+                            : kind === "campaign"
+                              ? { id: b.id, kind: "campaign", label: b.label }
+                              : { id: b.id, kind: "step", label: b.label };
                         set({ buttons: step.buttons.map((x, j) => (j === i ? next : x)) });
                       }}
                       className="rounded-lg border border-border bg-white px-2 py-1.5 text-xs"
                     >
                       <option value="step">{t("Goes to a step")}</option>
                       <option value="link">{t("Opens a link")}</option>
+                      <option value="campaign">{t("Starts another campaign")}</option>
                     </select>
                     <button
                       onClick={() => set({ buttons: step.buttons.filter((_, j) => j !== i) })}
@@ -194,6 +200,37 @@ export default function FlowInspector({
                   )}
                   {b.kind === "step" && (
                     <p className="text-xs text-muted">{t("Drag its dot on the canvas to the next step.")}</p>
+                  )}
+                  {b.kind === "campaign" && (
+                    <div className="space-y-1.5">
+                      <select
+                        value={b.campaignId ?? ""}
+                        onChange={(e) =>
+                          set({
+                            buttons: step.buttons.map((x, j) =>
+                              j === i && x.kind === "campaign" ? { ...x, campaignId: e.target.value || undefined } : x
+                            ),
+                          })
+                        }
+                        className={input}
+                      >
+                        <option value="">{t("Choose a campaign…")}</option>
+                        {campaigns.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                            {c.isActive ? "" : ` (${t("paused")})`}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-xs text-muted">
+                        {campaigns.length === 0
+                          ? t("No other path campaign on this account yet. Switch a campaign's steps on to pick it here.")
+                          : t("Starts that campaign's steps for the person who taps. It must be live, and runs once per person.")}
+                      </p>
+                      {b.campaignId && campaigns.find((c) => c.id === b.campaignId)?.isActive === false && (
+                        <p className="text-xs font-semibold text-error">{t("This campaign is paused: the button will do nothing.")}</p>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}

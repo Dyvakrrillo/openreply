@@ -836,5 +836,12 @@
   "Public reply": "Resposta pública",
   "Follow-up": "Mensagem de acompanhamento",
   "Click reminder": "Lembrete de clique",
-  "Link kept": "Link mantido"
+  "Link kept": "Link mantido",
+  "Starts another campaign": "Inicia outra campanha",
+  "Choose a campaign…": "Escolher uma campanha…",
+  "paused": "pausada",
+  "No other path campaign on this account yet. Switch a campaign's steps on to pick it here.": "Nenhuma outra campanha com etapas nesta conta. Ative as etapas de uma campanha para escolhê-la aqui.",
+  "Starts that campaign's steps for the person who taps. It must be live, and runs once per person.": "Inicia as etapas dessa campanha para quem tocar. Ela precisa estar ativa e roda uma vez por pessoa.",
+  "This campaign is paused: the button will do nothing.": "Esta campanha está pausada: o botão não fará nada.",
+  "🚀 Starts another campaign": "🚀 Inicia outra campanha"
 }

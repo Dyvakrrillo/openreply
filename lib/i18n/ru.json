@@ -836,5 +836,12 @@
   "Public reply": "Публичный ответ",
   "Follow-up": "Напоминание",
   "Click reminder": "Напоминание о клике",
-  "Link kept": "Ссылка сохранена"
+  "Link kept": "Ссылка сохранена",
+  "Starts another campaign": "Запускает другую кампанию",
+  "Choose a campaign…": "Выберите кампанию…",
+  "paused": "на паузе",
+  "No other path campaign on this account yet. Switch a campaign's steps on to pick it here.": "На этом аккаунте нет других кампаний с шагами. Включите шаги кампании, чтобы выбрать её здесь.",
+  "Starts that campaign's steps for the person who taps. It must be live, and runs once per person.": "Запускает шаги этой кампании для нажавшего. Она должна быть активна и запускается один раз для каждого человека.",
+  "This campaign is paused: the button will do nothing.": "Эта кампания на паузе: кнопка ничего не сделает.",
+  "🚀 Starts another campaign": "🚀 Запускает другую кампанию"
 }

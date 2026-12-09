@@ -13,6 +13,7 @@ const text = z.string().max(2000);
 const button = z.discriminatedUnion("kind", [
   z.object({ id, kind: z.literal("link"), label: z.string().max(20), url: z.string().max(2000) }),
   z.object({ id, kind: z.literal("step"), label: z.string().max(20), next: target }),
+  z.object({ id, kind: z.literal("campaign"), label: z.string().max(20), campaignId: target }),
 ]);
 
 const step = z.discriminatedUnion("type", [

@@ -202,6 +202,13 @@ export function StepNodeView({ id, data, selected }: NodeProps<StepNode>) {
                     <Rate value={buttonRate(b.id)} />
                   </span>
                 </div>
+              ) : b.kind === "campaign" ? (
+                <div key={b.id} className="flex justify-end">
+                  <span className="max-w-full truncate rounded-full border border-zinc-200 bg-white px-3 py-1 text-[13px] font-medium text-violet-600 shadow-sm">
+                    🚀 {b.label || t("Button")}
+                    <Rate value={buttonRate(b.id)} />
+                  </span>
+                </div>
               ) : (
                 <Output key={b.id} id={`button:${b.id}`} label={b.label || t("Button")} pill rate={buttonRate(b.id)} />
               )

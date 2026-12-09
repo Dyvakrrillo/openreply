@@ -16,7 +16,9 @@ export type FlowPosition = { x: number; y: number };
 /** A DM button: opens a URL (tracked) or moves the person to another step. */
 export type FlowButton =
   | { id: string; kind: "link"; label: string; url: string }
-  | { id: string; kind: "step"; label: string; next?: string };
+  | { id: string; kind: "step"; label: string; next?: string }
+  /** Starts another campaign's path for the person who taps it. */
+  | { id: string; kind: "campaign"; label: string; campaignId?: string };
 
 /** Entry point. Its settings (posts, keywords, public reply) stay on the campaign. */
 export type TriggerStep = {
@@ -245,6 +247,8 @@ export function validateFlow(flow: Flow): string[] {
         if (!b.label.trim()) problems.push("A button has no label.");
         if (b.kind === "link" && !/^https?:\/\/\S+$/.test(b.url.trim()))
           problems.push("A link button needs a valid URL.");
+        if (b.kind === "campaign" && !b.campaignId)
+          problems.push("A campaign button needs a campaign to start.");
       }
     }
     if (step.type === "wait" && (step.minutes < 1 || step.minutes > MAX_WAIT_MINUTES))

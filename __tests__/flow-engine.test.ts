@@ -485,3 +485,72 @@ describe("flow send refused by the request limit", () => {
     expect(mockQueueAdd).not.toHaveBeenCalled();
   });
 });
+
+describe("button that starts another campaign", () => {
+  const offerFlow: Flow = {
+    version: 1,
+    steps: [
+      { id: "trigger", type: "trigger", position: p, next: "offer" },
+      {
+        id: "offer",
+        type: "message",
+        position: p,
+        text: "Want the paid one?",
+        buttons: [{ id: "go", kind: "campaign", label: "Yes!", campaignId: "auto_2" }],
+      },
+    ],
+  };
+  const source = { ...automation, id: "auto_1", flow: offerFlow };
+  const targetFlow: Flow = {
+    version: 1,
+    steps: [
+      { id: "trigger", type: "trigger", position: p, next: "pitch" },
+      { id: "pitch", type: "message", position: p, text: "Here is the paid course", buttons: [] },
+    ],
+  };
+  const target = { ...automation, id: "auto_2", name: "Paid", flow: targetFlow };
+
+  const tap = () =>
+    handleFlowPostback({
+      automation: source,
+      context,
+      userId: "user_1",
+      username: "marie",
+      payload: { stepId: "offer", action: "go" },
+    });
+
+  it("sends the button as a postback and waits for the tap", async () => {
+    await startFlow({ automation: source, flow: offerFlow, context, userId: "user_1", username: "marie" });
+    const buttons = mockSend.mock.calls[0][0].buttons;
+    expect(buttons).toEqual([{ type: "postback", title: "Yes!", payload: "flow:auto_1:offer:go" }]);
+    expect(lastParkData()).toMatchObject({ currentStepId: "offer", waiting: "button" });
+  });
+
+  it("starts the target campaign for the person who taps", async () => {
+    mockPrisma.automation.findFirst.mockResolvedValue(target);
+    mockPrisma.flowRun.findUnique.mockResolvedValue(null);
+    await tap();
+    expect(mockPrisma.automation.findFirst.mock.calls[0][0].where).toMatchObject({
+      id: "auto_2",
+      workspaceId: "ws_1",
+      instagramAccountId: "acct_row",
+      isActive: true,
+      flowEnabled: true,
+    });
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0][0]).toMatchObject({ userId: "user_1", text: "Here is the paid course" });
+  });
+
+  it("does not start a campaign the person already went through (no A -> B -> A loop)", async () => {
+    mockPrisma.automation.findFirst.mockResolvedValue(target);
+    mockPrisma.flowRun.findUnique.mockResolvedValue({ id: "old_run" });
+    await tap();
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the target is paused, deleted or has no steps", async () => {
+    mockPrisma.automation.findFirst.mockResolvedValue(null);
+    await tap();
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+});

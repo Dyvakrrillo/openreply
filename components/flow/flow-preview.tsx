@@ -173,13 +173,16 @@ export default function FlowPreview({
             text: personalize(step.text) || "…",
             buttons: step.buttons.map((b) => ({ label: b.label || "…", link: b.kind === "link" })),
           });
-          const stepButtons = step.buttons.filter((b) => b.kind === "step");
+          const stepButtons = step.buttons.filter((b) => b.kind === "step" || b.kind === "campaign");
           if (stepButtons.length > 0) {
             return pause(
               stepButtons.map((b) => ({
                 label: b.label || "…",
                 reply: b.label || "…",
-                run: () => play(b.kind === "step" ? b.next : undefined),
+                run: () =>
+                  b.kind === "campaign"
+                    ? play(undefined, [{ kind: "note", text: t("🚀 Starts another campaign") }])
+                    : play(b.kind === "step" ? b.next : undefined),
               }))
             );
           }

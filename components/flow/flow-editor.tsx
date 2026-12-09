@@ -64,6 +64,7 @@ type CampaignInfo = {
 
 type Loaded = {
   messageDefaults?: MessageDefaults;
+  otherCampaigns?: { id: string; name: string; isActive: boolean }[];
   flow: Flow;
   formFlow: Flow;
   derived: boolean;
@@ -621,6 +622,7 @@ function Editor({ data, settings, onSaved }: { data: Loaded; settings: Settings;
             {selected ? (
               <FlowInspector
                 step={selected}
+                campaigns={data.otherCampaigns ?? []}
                 title={labels.get(selected.id) ?? ""}
                 onChange={replaceStep}
                 onDelete={() => deleteSteps([selected.id])}
