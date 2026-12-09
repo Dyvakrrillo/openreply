@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n/provider";
-import { BUILT_IN_DEFAULTS } from "@/lib/message-defaults";
+import { useMessageDefaults } from "@/components/use-message-defaults";
 
 
 /* eslint-disable @next/next/no-img-element */
@@ -41,11 +41,18 @@ interface CampaignPreviewProps {
   requireFollow: boolean;
   followPromptMessage: string;
   followPromptButtonLabel: string;
+  // Email and first-name steps; empty texts show the workspace default.
+  requireEmail?: boolean;
+  emailPromptMessage?: string;
+  askFirstName?: boolean;
+  firstNamePromptMessage?: string;
+  firstNameThanksMessage?: string;
   followUpEnabled: boolean;
   followUpMessage: string;
   followUpDelayMinutes?: number;
 }
 
+const SAMPLE_EMAIL = "marie@exemple.fr";
 const SAMPLE_USER = "username";
 // Shown for {name} in the preview (the real first name when known).
 const SAMPLE_FIRST_NAME = "Marie";
@@ -196,6 +203,9 @@ function PostScreen({
   caption: string;
 }) {
   const { t } = useI18n();
+  const { defaults } = useMessageDefaults();
+  const fill = (text: string) =>
+    text.replace(/\{username\}/g, SAMPLE_USER).replace(/\{(?:name|prenom|prénom|first_name)\}/gi, SAMPLE_FIRST_NAME);
   return (
     <div className="flex h-full flex-col text-white">
       <StatusBar />
@@ -326,6 +336,11 @@ function DmScreen({
   requireFollow,
   followPromptMessage,
   followPromptButtonLabel,
+  requireEmail = false,
+  emailPromptMessage = "",
+  askFirstName = false,
+  firstNamePromptMessage = "",
+  firstNameThanksMessage = "",
   followUpEnabled,
   followUpMessage,
   followUpDelayMinutes = 0,
@@ -346,6 +361,11 @@ function DmScreen({
   requireFollow: boolean;
   followPromptMessage: string;
   followPromptButtonLabel: string;
+  requireEmail?: boolean;
+  emailPromptMessage?: string;
+  askFirstName?: boolean;
+  firstNamePromptMessage?: string;
+  firstNameThanksMessage?: string;
   followUpEnabled: boolean;
   followUpMessage: string;
   followUpDelayMinutes?: number;
@@ -353,6 +373,9 @@ function DmScreen({
   inboundMessage?: string;
 }) {
   const { t } = useI18n();
+  const { defaults } = useMessageDefaults();
+  const fill = (text: string) =>
+    text.replace(/\{username\}/g, SAMPLE_USER).replace(/\{(?:name|prenom|prénom|first_name)\}/gi, SAMPLE_FIRST_NAME);
   return (
     <div className="flex h-full flex-col text-white">
       <StatusBar />
@@ -393,23 +416,35 @@ function DmScreen({
             </div>
           </>
         )}
+        {requireEmail && (
+          <>
+            <div className="flex items-end gap-2">
+              <Avatar url={avatarUrl} size={24} />
+              <div className="max-w-[80%] rounded-2xl rounded-bl-md bg-zinc-800 px-3 py-2">
+                <p className="whitespace-pre-wrap text-sm">{fill(emailPromptMessage.trim() || defaults.emailPrompt)}</p>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <div className="rounded-2xl rounded-br-md bg-accent px-3 py-2 text-sm">{SAMPLE_EMAIL}</div>
+            </div>
+          </>
+        )}
         {requireFollow && (
           <>
             <div className="flex items-end gap-2">
               <Avatar url={avatarUrl} size={24} />
               <div className="max-w-[80%] overflow-hidden rounded-2xl rounded-bl-md bg-zinc-800">
                 <p className="whitespace-pre-wrap px-3 py-2 text-sm">
-                  {followPromptMessage ||
-                    BUILT_IN_DEFAULTS.followPrompt}
+                  {followPromptMessage.trim() || defaults.followPrompt}
                 </p>
                 <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                  {followPromptButtonLabel || BUILT_IN_DEFAULTS.followButton}
+                  {followPromptButtonLabel || defaults.followButton}
                 </div>
               </div>
             </div>
             <div className="flex justify-end">
               <div className="rounded-2xl rounded-br-md bg-accent px-3 py-2 text-sm">
-                {followPromptButtonLabel || BUILT_IN_DEFAULTS.followButton}
+                {followPromptButtonLabel || defaults.followButton}
               </div>
             </div>
           </>
@@ -437,11 +472,11 @@ function DmScreen({
                 {showCard && (
                   <>
                     <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                      {linkButtonLabel || BUILT_IN_DEFAULTS.linkButton}
+                      {linkButtonLabel || defaults.linkButton}
                     </div>
                     {hasSecondLink && (
                       <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                        {secondLinkButtonLabel || BUILT_IN_DEFAULTS.linkButton}
+                        {secondLinkButtonLabel || defaults.linkButton}
                       </div>
                     )}
                   </>
@@ -450,6 +485,25 @@ function DmScreen({
             </div>
           );
         })()}
+        {requireEmail && askFirstName && (
+          <>
+            <div className="flex items-end gap-2">
+              <Avatar url={avatarUrl} size={24} />
+              <div className="max-w-[80%] rounded-2xl rounded-bl-md bg-zinc-800 px-3 py-2">
+                <p className="whitespace-pre-wrap text-sm">{fill(firstNamePromptMessage.trim() || defaults.firstNamePrompt)}</p>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <div className="rounded-2xl rounded-br-md bg-accent px-3 py-2 text-sm">{SAMPLE_FIRST_NAME}</div>
+            </div>
+            <div className="flex items-end gap-2">
+              <Avatar url={avatarUrl} size={24} />
+              <div className="max-w-[80%] rounded-2xl rounded-bl-md bg-zinc-800 px-3 py-2">
+                <p className="whitespace-pre-wrap text-sm">{fill(firstNameThanksMessage.trim() || defaults.firstNameThanks)}</p>
+              </div>
+            </div>
+          </>
+        )}
         {followUpEnabled && (
           <>
             {followUpDelayMinutes > 0 && (
@@ -535,6 +589,11 @@ export default function CampaignPreview(props: CampaignPreviewProps) {
             requireFollow={props.requireFollow}
             followPromptMessage={props.followPromptMessage}
             followPromptButtonLabel={props.followPromptButtonLabel}
+            requireEmail={props.requireEmail}
+            emailPromptMessage={props.emailPromptMessage}
+            askFirstName={props.askFirstName}
+            firstNamePromptMessage={props.firstNamePromptMessage}
+            firstNameThanksMessage={props.firstNameThanksMessage}
             followUpEnabled={props.followUpEnabled}
             followUpMessage={props.followUpMessage}
             followUpDelayMinutes={props.followUpDelayMinutes}
@@ -557,6 +616,11 @@ export default function CampaignPreview(props: CampaignPreviewProps) {
             requireFollow={props.requireFollow}
             followPromptMessage={props.followPromptMessage}
             followPromptButtonLabel={props.followPromptButtonLabel}
+            requireEmail={props.requireEmail}
+            emailPromptMessage={props.emailPromptMessage}
+            askFirstName={props.askFirstName}
+            firstNamePromptMessage={props.firstNamePromptMessage}
+            firstNameThanksMessage={props.firstNameThanksMessage}
             followUpEnabled={props.followUpEnabled}
             followUpMessage={props.followUpMessage}
             followUpDelayMinutes={props.followUpDelayMinutes}
