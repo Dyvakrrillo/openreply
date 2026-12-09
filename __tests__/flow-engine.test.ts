@@ -263,6 +263,21 @@ describe("flow engine", () => {
     expect(mockSend.mock.calls[0][0].text).toBe("Psst");
   });
 
+  it("skips the follow prompt for someone who already follows", async () => {
+    const gated: Flow = {
+      version: 1,
+      steps: [
+        { id: "trigger", type: "trigger", position: p, next: "gate" },
+        { id: "gate", type: "followGate", position: p, text: "Follow me", buttonLabel: "Done", next: "bye" },
+        { id: "bye", type: "message", position: p, text: "Thanks!", buttons: [] },
+      ],
+    };
+    mockFollow.mockResolvedValueOnce(true);
+    await startFlow({ automation: { ...automation, flow: gated }, flow: gated, context, userId: "user_1", username: "marie" });
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0][0].text).toBe("Thanks!");
+  });
+
   it("re-shows the follow prompt to someone who does not follow yet", async () => {
     const gated: Flow = {
       version: 1,

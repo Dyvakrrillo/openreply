@@ -335,6 +335,12 @@ async function advance(env: Env, startId: string | undefined, skipDelayFor?: str
         continue;
       }
       case "followGate": {
+        // Already following: no need to ask (the form path does the same).
+        const follows = await getUserFollowStatus({ context: env.context, recipientId: env.userId });
+        if (follows === true || (follows === null && env.context.provider === "ZERNIO")) {
+          stepId = step.next;
+          continue;
+        }
         await send(env, step.id, render(step.text, env), [
           { type: "postback", title: step.buttonLabel, payload: postback(env.automation.id, step.id, "follow") },
         ]);
