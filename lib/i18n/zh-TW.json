@@ -800,5 +800,8 @@
   "From my reply library": "來自我的回覆庫",
   "Written for this campaign": "為此活動撰寫",
   "Picked at random from your reply library, never the same one twice in a row.": "從你的回覆庫隨機選擇，不會連續重複。",
-  "Edit the library": "編輯回覆庫"
+  "Edit the library": "編輯回覆庫",
+  "Go on after a delay, whether or not they reply": "經過一段時間後繼續，無論對方是否回覆",
+  "minutes after the question": "分鐘（從提問起算）",
+  "Next step, {time} after the question": "下一步，提問後 {time}"
 }

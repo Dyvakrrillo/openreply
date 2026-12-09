@@ -83,6 +83,12 @@ export type AskFirstNameStep = {
   next?: string;
   timeoutMinutes?: number;
   timeoutNext?: string;
+  /**
+   * Go on to `next` this many minutes after the question was asked, whether
+   * or not they answered (a quick answer still gets its thank-you at once).
+   * Replaces the no-reply path.
+   */
+  continueAfterMinutes?: number;
 };
 
 export type WaitStep = {

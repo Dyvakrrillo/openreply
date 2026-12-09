@@ -800,5 +800,8 @@
   "From my reply library": "Da minha biblioteca",
   "Written for this campaign": "Escritas para esta campanha",
   "Picked at random from your reply library, never the same one twice in a row.": "Escolhida aleatoriamente na sua biblioteca de respostas, nunca a mesma duas vezes seguidas.",
-  "Edit the library": "Editar a biblioteca"
+  "Edit the library": "Editar a biblioteca",
+  "Go on after a delay, whether or not they reply": "Continuar após um intervalo, respondam ou não",
+  "minutes after the question": "minutos após a pergunta",
+  "Next step, {time} after the question": "Próxima etapa, {time} após a pergunta"
 }

@@ -51,6 +51,7 @@ const step = z.discriminatedUnion("type", [
     next: target,
     timeoutMinutes: z.number().int().min(5).max(MAX_WAIT_MINUTES).optional(),
     timeoutNext: target,
+    continueAfterMinutes: z.number().int().min(1).max(MAX_WAIT_MINUTES).optional(),
   }),
   z.object({ id, type: z.literal("wait"), position, minutes: z.number().int().min(1).max(MAX_WAIT_MINUTES), next: target }),
   z.object({

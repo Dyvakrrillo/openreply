@@ -800,5 +800,8 @@
   "From my reply library": "Из моей библиотеки",
   "Written for this campaign": "Написаны для этой кампании",
   "Picked at random from your reply library, never the same one twice in a row.": "Выбирается случайно из вашей библиотеки ответов, никогда один и тот же дважды подряд.",
-  "Edit the library": "Изменить библиотеку"
+  "Edit the library": "Изменить библиотеку",
+  "Go on after a delay, whether or not they reply": "Продолжить через некоторое время, ответили они или нет",
+  "minutes after the question": "мин. после вопроса",
+  "Next step, {time} after the question": "Следующий шаг, через {time} после вопроса"
 }

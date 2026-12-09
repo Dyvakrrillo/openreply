@@ -382,7 +382,10 @@ async function advance(env: Env, startId: string | undefined, skipDelayFor?: str
         }
         await send(env, step.id, render(step.text, env), []);
         const seq = await park(env, step.id, "firstName");
-        if (step.timeoutMinutes && step.timeoutNext) {
+        if (step.continueAfterMinutes) {
+          // Goes on whether or not they answer (see the reply path).
+          await schedule(env, { kind: "timeout", stepId: step.id, seq }, step.continueAfterMinutes * 60_000);
+        } else if (step.timeoutMinutes && step.timeoutNext) {
           await schedule(env, { kind: "timeout", stepId: step.id, seq }, step.timeoutMinutes * 60_000);
         }
         return;
@@ -667,7 +670,24 @@ export async function handleFlowText({
         await syncCaptureToCrm(own.id, gateAutomation(env, emailStep.crmWebhookUrl)).catch(() => {});
       }
       env.firstName = firstName;
+      // When the question was asked, read before the thank-you is logged too.
+      const asked = step.continueAfterMinutes
+        ? await prisma.flowEvent.findFirst({
+            where: { automationId: automation.id, stepId: step.id, igUserId: senderId, kind: "sent" },
+            orderBy: { createdAt: "desc" },
+            select: { createdAt: true },
+          })
+        : null;
       if (step.thanksText.trim()) await send(env, step.id, render(step.thanksText, env, { name: firstName }), []);
+      if (step.continueAfterMinutes && step.next) {
+        // The next step still waits for the delay counted from the question.
+        const remainingMs = step.continueAfterMinutes * 60_000 - (asked ? Date.now() - asked.createdAt.getTime() : 0);
+        if (remainingMs > 5_000) {
+          const seq = await park(env, step.id, "timer");
+          await schedule(env, { kind: "resume", stepId: step.next, seq }, remainingMs);
+          return true;
+        }
+      }
       await advance(env, step.next);
       return true;
     }
@@ -722,7 +742,7 @@ export async function processFlowJob(job: ProcessFlowJob): Promise<void> {
     }
     const step = stepById(flow, job.stepId);
     if (job.kind === "timeout" && step && (step.type === "askEmail" || step.type === "askFirstName")) {
-      await advance(env, step.timeoutNext);
+      await advance(env, step.type === "askFirstName" && step.continueAfterMinutes ? step.next : step.timeoutNext);
       return;
     }
     if (job.kind === "noClick" && step?.type === "message" && step.noClickNext) {

@@ -232,15 +232,27 @@ export default function FlowPreview({
         }
         case "askFirstName": {
           out.push({ kind: "bot", text: personalize(step.text), buttons: [] });
+          const delay = step.continueAfterMinutes ? formatMinutes(step.continueAfterMinutes, t) : null;
+          const delayNote: Extract<Item, { kind: "note" }>[] = delay
+            ? [{ kind: "note", text: t("⏱ {time} later", { time: delay }) }]
+            : [];
           const choices: Choice[] = [
             {
               label: t("Replies with a first name"),
               reply: SAMPLE_NAME,
               run: () =>
-                play(step.next, step.thanksText.trim() ? [{ kind: "bot", text: personalize(step.thanksText), buttons: [] }] : []),
+                play(step.next, [
+                  ...(step.thanksText.trim() ? [{ kind: "bot" as const, text: personalize(step.thanksText), buttons: [] }] : []),
+                  ...delayNote,
+                ]),
             },
           ];
-          if (step.timeoutMinutes) {
+          if (delay) {
+            choices.push({
+              label: t("Does not reply ({time})", { time: delay }),
+              run: () => play(step.next, delayNote),
+            });
+          } else if (step.timeoutMinutes) {
             const time = formatMinutes(step.timeoutMinutes, t);
             choices.push({
               label: t("Does not reply ({time})", { time }),

@@ -338,6 +338,65 @@ describe("flow first name", () => {
   });
 });
 
+describe("flow first name, going on after a delay", () => {
+  const delayed: Flow = {
+    version: 1,
+    steps: [
+      { id: "trigger", type: "trigger", position: p, next: "name" },
+      { id: "name", type: "askFirstName", position: p, text: "Ton prénom ?", thanksText: "Enchantée {name}", next: "bye", continueAfterMinutes: 2 },
+      { id: "bye", type: "message", position: p, text: "À bientôt", buttons: [] },
+    ],
+  };
+  // A fresh object each time: the engine updates the run it is given.
+  const waitingRun = () => ({
+    id: "run_1", seq: 3, igUserId: "user_1", igUsername: "marie",
+    currentStepId: "name", waiting: "firstName", invalidReplies: 0, automationId: "auto_1", status: "ACTIVE",
+  });
+
+  it("schedules the next step from the question, answer or not", async () => {
+    await startFlow({ automation, flow: delayed, context, userId: "user_1", username: "marie" });
+    expect(mockSend.mock.calls.map((c) => c[0].text)).toEqual(["Ton prénom ?"]);
+    const [, data, options] = mockQueueAdd.mock.calls.at(-1)!;
+    expect(data).toMatchObject({ kind: "timeout", stepId: "name" });
+    expect(options.delay).toBe(2 * 60_000);
+  });
+
+  it("goes on to the next step when the timer fires without a reply", async () => {
+    mockPrisma.flowRun.findUnique.mockResolvedValue({ ...waitingRun(), seq: 4 });
+    mockPrisma.automation.findFirst.mockResolvedValue({ ...automation, flowEnabled: true, flow: delayed });
+    await processFlowJob({
+      instagramAccountId: "ig_biz", automationId: "auto_1", userId: "user_1",
+      runId: "run_1", kind: "timeout", stepId: "name", seq: 4,
+    });
+    expect(mockSend.mock.calls.map((c) => c[0].text)).toEqual(["À bientôt"]);
+  });
+
+  it("thanks a quick answer at once but holds the next step until the delay is over", async () => {
+    mockPrisma.flowRun.findFirst.mockResolvedValue(waitingRun());
+    mockPrisma.emailCapture.findMany.mockResolvedValue([]);
+    mockPrisma.automation.findFirst.mockResolvedValue({ ...automation, flowEnabled: true, flow: delayed });
+    mockPrisma.flowEvent.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 30_000) });
+    const handled = await handleFlowText({ instagramAccountId: "ig_biz", senderId: "user_1", text: "Marie" });
+    expect(handled).toBe(true);
+    expect(mockSend.mock.calls.map((c) => c[0].text)).toEqual(["Enchantée Marie"]);
+    expect(lastParkData()).toMatchObject({ currentStepId: "name", waiting: "timer" });
+    const [, data, options] = mockQueueAdd.mock.calls.at(-1)!;
+    expect(data).toMatchObject({ kind: "resume", stepId: "bye" });
+    expect(options.delay).toBeGreaterThan(85_000);
+    expect(options.delay).toBeLessThanOrEqual(90_000);
+  });
+
+  it("moves on right away when the answer comes after the delay", async () => {
+    mockPrisma.flowRun.findFirst.mockResolvedValue(waitingRun());
+    mockPrisma.emailCapture.findMany.mockResolvedValue([]);
+    mockPrisma.automation.findFirst.mockResolvedValue({ ...automation, flowEnabled: true, flow: delayed });
+    mockPrisma.flowEvent.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 5 * 60_000) });
+    const handled = await handleFlowText({ instagramAccountId: "ig_biz", senderId: "user_1", text: "Marie" });
+    expect(handled).toBe(true);
+    expect(mockSend.mock.calls.map((c) => c[0].text)).toEqual(["Enchantée Marie", "À bientôt"]);
+  });
+});
+
 describe("flow click tag", () => {
   it("round-trips and rejects anything else", async () => {
     const { flowClickTag, parseFlowClickTag } = await import("@/lib/flows/links");

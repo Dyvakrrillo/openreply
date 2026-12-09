@@ -283,7 +283,9 @@ export function StepNodeView({ id, data, selected }: NodeProps<StepNode>) {
             <Output
               id="next"
               label={
-                step.type === "askEmail" || step.type === "askFirstName"
+                step.type === "askFirstName" && step.continueAfterMinutes
+                  ? t("Next step, {time} after the question", { time: formatMinutes(step.continueAfterMinutes, t) })
+                  : step.type === "askEmail" || step.type === "askFirstName"
                   ? t("After the reply")
                   : step.type === "followGate"
                     ? t("Once they follow")

@@ -330,25 +330,55 @@ function TimeoutFields({
   set: (patch: Partial<FlowStep>) => void;
 }) {
   const { t } = useI18n();
+  const goesOn = step.type === "askFirstName" && Boolean(step.continueAfterMinutes);
   return (
     <div className="space-y-2">
-      <Toggle
-        on={Boolean(step.timeoutMinutes)}
-        onToggle={() =>
-          set(step.timeoutMinutes ? { timeoutMinutes: undefined, timeoutNext: undefined } : { timeoutMinutes: 60 })
-        }
-      >
-        {t("Another path if they do not reply")}
-      </Toggle>
-      {step.timeoutMinutes ? (
-        <NumberField
-          value={step.timeoutMinutes}
-          min={5}
-          max={MAX_WAIT_MINUTES}
-          onChange={(v) => set({ timeoutMinutes: v })}
-          suffix={t("minutes without a reply")}
-        />
-      ) : null}
+      {step.type === "askFirstName" && (
+        <>
+          <Toggle
+            on={goesOn}
+            onToggle={() =>
+              set(
+                goesOn
+                  ? { continueAfterMinutes: undefined }
+                  : { continueAfterMinutes: 2, timeoutMinutes: undefined, timeoutNext: undefined }
+              )
+            }
+          >
+            {t("Go on after a delay, whether or not they reply")}
+          </Toggle>
+          {step.continueAfterMinutes ? (
+            <NumberField
+              value={step.continueAfterMinutes}
+              min={1}
+              max={MAX_WAIT_MINUTES}
+              onChange={(v) => set({ continueAfterMinutes: v })}
+              suffix={t("minutes after the question")}
+            />
+          ) : null}
+        </>
+      )}
+      {!goesOn && (
+        <>
+          <Toggle
+            on={Boolean(step.timeoutMinutes)}
+            onToggle={() =>
+              set(step.timeoutMinutes ? { timeoutMinutes: undefined, timeoutNext: undefined } : { timeoutMinutes: 60 })
+            }
+          >
+            {t("Another path if they do not reply")}
+          </Toggle>
+          {step.timeoutMinutes ? (
+            <NumberField
+              value={step.timeoutMinutes}
+              min={5}
+              max={MAX_WAIT_MINUTES}
+              onChange={(v) => set({ timeoutMinutes: v })}
+              suffix={t("minutes without a reply")}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
