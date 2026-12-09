@@ -79,6 +79,10 @@ model Workspace {
   // when a campaign leaves one of its texts empty, and to prefill new ones.
   messageDefaults Json?
 
+  // Library of public comment replies (lib/reply-library.ts): campaigns set to
+  // "library" pick one at random. Null means the built-in suggestions.
+  replyLibrary Json?
+
   zernioConnection  ZernioConnection?
   members           WorkspaceMember[]
   invitations       WorkspaceInvitation[]
@@ -295,6 +299,11 @@ model Automation {
   publicReplyEnabled Boolean @default(false)
   publicReplyMessage String?
   publicReplyMessages String[] @default([])
+  // Where the replies come from: "own" (publicReplyMessages) or "library"
+  // (the workspace's reply library). Existing campaigns stay on "own".
+  publicReplySource String @default("own")
+  // The last reply posted, so the next draw avoids repeating it.
+  lastPublicReply String?
   // Second public reply when Instagram refuses the private reply to a comment:
   // asks the person to write first. A null message means the default wording.
   refusedDmReplyEnabled Boolean @default(true)
