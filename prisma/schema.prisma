@@ -84,6 +84,7 @@ model Workspace {
   replyLibrary Json?
 
   zernioConnection  ZernioConnection?
+  campaignTemplates CampaignTemplate[]
   members           WorkspaceMember[]
   invitations       WorkspaceInvitation[]
   instagramAccounts InstagramAccount[]
@@ -653,4 +654,19 @@ model FlowLink {
 
   @@unique([automationId, buttonId])
   @@index([workspaceId])
+}
+
+// A saved starting point for new campaigns (lib/campaign-templates.ts): the
+// messages and options of a campaign, without its post, keywords or account.
+model CampaignTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  // TemplateSettings, validated on read so older templates keep working.
+  settings    Json
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
 }
