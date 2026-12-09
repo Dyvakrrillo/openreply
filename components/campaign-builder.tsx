@@ -1208,6 +1208,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
             requireFollow={requireFollow}
             followPromptMessage={followPromptMessage}
             followPromptButtonLabel={followPromptButtonLabel || defaults.followButton}
+            requireEmail={requireEmail}
+            emailPromptMessage={emailPromptMessage}
+            askFirstName={askFirstName}
+            firstNamePromptMessage={firstNamePromptMessage}
+            firstNameThanksMessage={firstNameThanksMessage}
             followUpEnabled={followUpEnabled}
             followUpMessage={followUpMessage}
             followUpDelayMinutes={followUpDelayMinutes}
