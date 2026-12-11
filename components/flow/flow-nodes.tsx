@@ -260,13 +260,25 @@ export function StepNodeView({ id, data, selected }: NodeProps<StepNode>) {
         )}
 
         {step.type === "condition" && (
-          <Bubble>
-            {step.check === "clicked"
-              ? t("Clicked a link?")
-              : step.check === "follows"
-                ? t("Follows you?")
-                : t("Email already known?")}
-          </Bubble>
+          <>
+            <Bubble>
+              {step.check === "clicked"
+                ? t("Clicked a link?")
+                : step.check === "follows"
+                  ? t("Follows you?")
+                  : t("Email already known?")}
+            </Bubble>
+            {/* An empty branch is allowed, but it silently ends the flow. */}
+            {(["yes", "no"] as const)
+              .filter((branch) => !step[branch])
+              .map((branch) => (
+                <Chip key={branch} icon="⚠️" tone="amber">
+                  {t("“{branch}” is not connected: the flow stops there.", {
+                    branch: branch === "yes" ? t("Yes") : t("No"),
+                  })}
+                </Chip>
+              ))}
+          </>
         )}
       </div>
 

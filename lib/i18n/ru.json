@@ -642,6 +642,7 @@
   "minutes (23 h max)": "минут (макс. 23 ч)",
   "Check": "Проверка",
   "Clicked a link?": "Открыл ссылку?",
+  "“{branch}” is not connected: the flow stops there.": "Выход «{branch}» ни с чем не соединён: сценарий здесь остановится.",
   "Follows you?": "Подписан на тебя?",
   "Email already known?": "E-mail уже известен?",
   "Delete this step": "Удалить этот шаг",

@@ -642,6 +642,7 @@
   "minutes (23 h max)": "minutos (máx. 23 h)",
   "Check": "Verificação",
   "Clicked a link?": "Clicou em um link?",
+  "“{branch}” is not connected: the flow stops there.": "“{branch}” não está conectado: o fluxo para aí.",
   "Follows you?": "Segue você?",
   "Email already known?": "E-mail já conhecido?",
   "Delete this step": "Excluir esta etapa",

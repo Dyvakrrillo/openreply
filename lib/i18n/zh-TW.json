@@ -642,6 +642,7 @@
   "minutes (23 h max)": "分鐘（最多 23 小時）",
   "Check": "檢查",
   "Clicked a link?": "有點擊連結嗎？",
+  "“{branch}” is not connected: the flow stops there.": "「{branch}」尚未連接：流程會在此停止。",
   "Follows you?": "有追蹤你嗎？",
   "Email already known?": "已知道電子郵件嗎？",
   "Delete this step": "刪除這個步驟",
